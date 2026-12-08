@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from csharp_pinvoke import (
-    CPP_TYPES, cpp_identifier, load_generator_declarations, normalize_type, parameter_names,
+    CPP_TYPES, cpp_identifier, load_decompiled_sources, normalize_type, parameter_names,
 )
 
 
@@ -445,7 +445,13 @@ def load_session_cinfo_size(root):
 
 
 if __name__ == "__main__":
-    declarations = load_generator_declarations("VRage.Physics", "VRage.Physics.Native.dll")
+    if len(sys.argv) < 2:
+        raise SystemExit(f"usage: {sys.argv[0]} DECOMPILED_ROOT [OLDER_DECOMPILED_ROOT ...]")
+    declarations = [
+        declaration
+        for root in sys.argv[1:]
+        for declaration in load_decompiled_sources(root, "VRage.Physics", "VRage.Physics.Native.dll")
+    ]
     session_cinfo_size = load_session_cinfo_size(sys.argv[1])
     source, manifest = emit(load_signatures(declarations))
     OUTPUT.write_text(source, encoding="utf-8")
