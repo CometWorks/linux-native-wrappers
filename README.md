@@ -52,23 +52,18 @@ The Havok, Physics, Voxels, and KytheraV2 wrappers are generated from decompiled
 C# `DllImport` declarations. Their generated C++ files are committed, so
 building the project does not require decompiled sources.
 
-Each generator takes a decompiled source root. The root may contain the
+Each generator takes one decompiled source root. The root may contain the
 assembly directly, under `src/`, or be the assembly directory itself.
 
 ```bash
 python3 tools/generate_havok_wrapper.py /path/to/se1/decompiled
-python3 tools/generate_physics_wrapper.py /path/to/se2/decompiled /path/to/older/se2/decompiled
+python3 tools/generate_physics_wrapper.py /path/to/se2/decompiled
 python3 tools/generate_voxels_wrapper.py /path/to/se2/decompiled
 python3 tools/generate_kythera_wrapper.py /path/to/se2/decompiled
 ```
 
 These commands rewrite `src/Havok.cpp`, `src/Physics.cpp`,
 `src/Physics.exports`, `src/Voxels.cpp`, and `src/KytheraV2.cpp` as applicable.
-
-Pass the newest game sources first when regenerating Physics. The generator
-uses them for the session layout and accepts older sources to retain their
-native exports. The committed exports cover SE2 4.1.1.84 and 4.0.0.3159.
-
 Run the generator smoke tests after regeneration:
 
 ```bash
