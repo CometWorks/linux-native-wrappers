@@ -57,11 +57,11 @@ void ensure_thread_info()
     pe_ensure_tls_for_loaded_images();
 }
 
-using IsoMesher_Calculate_t = void(WINAPI *)(void *, Vector3I *, void *, void *, AmbientOcclusionArgs *);
+using IsoMesher_Calculate_t = int32_t(WINAPI *)(void *, Vector3I *, void *, void *, AmbientOcclusionArgs *);
 IsoMesher_Calculate_t pIsoMesher_Calculate;
 using IsoMesher_CalculateMaterials_t = void(WINAPI *)(void *, Vector3I *, void *, void *);
 IsoMesher_CalculateMaterials_t pIsoMesher_CalculateMaterials;
-using IsoMesher_CalculateNormals_t = void(WINAPI *)(void *);
+using IsoMesher_CalculateNormals_t = int32_t(WINAPI *)(void *);
 IsoMesher_CalculateNormals_t pIsoMesher_CalculateNormals;
 using RegisterAssertionCallback_t = void(WINAPI *)(void *);
 RegisterAssertionCallback_t pRegisterAssertionCallback;
@@ -466,12 +466,12 @@ void Init(const char *dll_path, const char *sidecar_path)
     initialize(dll_path, sidecar_path);
 }
 
-void IsoMesher_Calculate(void * mesh, Vector3I numSamples, void * content, void * material, AmbientOcclusionArgs aoArgs)
+int32_t IsoMesher_Calculate(void * mesh, Vector3I numSamples, void * content, void * material, AmbientOcclusionArgs aoArgs)
 {
     ensure_thread_info();
     alignas(16) Vector3I numSamples_pe = numSamples;
     alignas(16) AmbientOcclusionArgs aoArgs_pe = aoArgs;
-    pIsoMesher_Calculate(mesh, &numSamples_pe, content, material, &aoArgs_pe);
+    return pIsoMesher_Calculate(mesh, &numSamples_pe, content, material, &aoArgs_pe);
 }
 
 void IsoMesher_CalculateMaterials(void * mesh, Vector3I numSamples, void * content, void * material)
@@ -481,10 +481,10 @@ void IsoMesher_CalculateMaterials(void * mesh, Vector3I numSamples, void * conte
     pIsoMesher_CalculateMaterials(mesh, &numSamples_pe, content, material);
 }
 
-void IsoMesher_CalculateNormals(void * mesh)
+int32_t IsoMesher_CalculateNormals(void * mesh)
 {
     ensure_thread_info();
-    pIsoMesher_CalculateNormals(mesh);
+    return pIsoMesher_CalculateNormals(mesh);
 }
 
 void RegisterAssertionCallback(void * call)
