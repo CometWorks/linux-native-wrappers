@@ -236,6 +236,7 @@
 ?AllocateWorld$HkSession$$QEAAAEAVhknpWorld$$_NAEBVhkVector4d$$1H$Z	?AllocateWorld@HkSession@@QEAAAEAVhknpWorld@@_NAEBVhkVector4d@@1H@Z
 ?ApplyRagdollBodyImpulse$HkRagdoll$$QEBAXHAEBVhkVector4d$$AEBVhkVector4f$$$Z	?ApplyRagdollBodyImpulse@HkRagdoll@@QEBAXHAEBVhkVector4d@@AEBVhkVector4f@@@Z
 ?AreBodiesConnected$HkConstraintHandler$$QEBA_NAEAVhknpWorld$$UhknpBodyId$$1$Z	?AreBodiesConnected@HkConstraintHandler@@QEBA_NAEAVhknpWorld@@UhknpBodyId@@1@Z
+?AreDestructionsEnabled$HkBreakHandlerModifier$$QEAA_NPEBVhknpWorld$$UhknpBodyId$$1$Z	?AreDestructionsEnabled@HkBreakHandlerModifier@@QEAA_NPEBVhknpWorld@@UhknpBodyId@@1@Z
 ?AssignFrom$HkMaterialConfiguration$HkMaterialLibrary$$SA?AU12$AEBVhknpMaterial$$$Z	?AssignFrom@HkMaterialConfiguration@HkMaterialLibrary@@SA?AU12@AEBVhknpMaterial@@@Z
 ?AssignTo$HkMaterialConfiguration$HkMaterialLibrary$$QEBAXAEAVhknpMaterial$$$Z	?AssignTo@HkMaterialConfiguration@HkMaterialLibrary@@QEBAXAEAVhknpMaterial@@@Z
 ?AttachBodiesToMotion$HkSession$$QEAAXAEAVhknpWorld$$PEBUhknpBodyId$$HPEBUhknpMotionProperties$$UhknpMotionId$$$Z	?AttachBodiesToMotion@HkSession@@QEAAXAEAVhknpWorld@@PEBUhknpBodyId@@HPEBUhknpMotionProperties@@UhknpMotionId@@@Z
@@ -420,6 +421,7 @@
 ?SetBodiesMotion$HkWorld$$SAXAEAVhknpWorld$$PEBUhknpBodyId$$HUhknpMotionId$$$Z	?SetBodiesMotion@HkWorld@@SAXAEAVhknpWorld@@PEBUhknpBodyId@@HUhknpMotionId@@@Z
 ?SetBodiesMotionType$HkSession$$QEAA?AUhknpMotionId$$AEAVhknpWorld$$PEAUhknpBodyId$$HPEAUhknpMotionProperties$$W4Enum$hknpMotionType$$$Z	?SetBodiesMotionType@HkSession@@QEAA?AUhknpMotionId@@AEAVhknpWorld@@PEAUhknpBodyId@@HPEAUhknpMotionProperties@@W4Enum@hknpMotionType@@@Z
 ?SetBodyBreakingLayer$HkBreakHandlerModifier$$SAXAEAVhknpWorld$$UhknpBodyId$$E$Z	?SetBodyBreakingLayer@HkBreakHandlerModifier@@SAXAEAVhknpWorld@@UhknpBodyId@@E@Z
+?SetBodyCollisionEnabled$HkRagdoll$$QEAAXH_N$Z	?SetBodyCollisionEnabled@HkRagdoll@@QEAAXH_N@Z
 ?SetBodyEntityLayerIndex$HkWorld$$SAXAEAVhknpWorld$$UhknpBodyId$$I$Z	?SetBodyEntityLayerIndex@HkWorld@@SAXAEAVhknpWorld@@UhknpBodyId@@I@Z
 ?SetBodyInfo$HkCharacterController$$QEAAXAEBUBodyInfoPackf$$M_N$Z	?SetBodyInfo@HkCharacterController@@QEAAXAEBUBodyInfoPackf@@M_N@Z
 ?SetBodyInfo$HkWorld$$SAXAEAVhknpWorld$$UhknpBodyId$$AEBUBodyInfoPack$$_N$Z	?SetBodyInfo@HkWorld@@SAXAEAVhknpWorld@@UhknpBodyId@@AEBUBodyInfoPack@@_N@Z
@@ -433,12 +435,14 @@
 ?SetColliderMassProperties$$YAXPEAVhknpShape$$AEAUhkDiagonalizedMassProperties$$$Z	?SetColliderMassProperties@@YAXPEAVhknpShape@@AEAUhkDiagonalizedMassProperties@@@Z
 ?SetCollisionEventsEnabled$HkRagdoll$$QEAAX_N$Z	?SetCollisionEventsEnabled@HkRagdoll@@QEAAX_N@Z
 ?SetConstraintGroupCinfo$HkConstraintHandler$$QEBAXAEBVhknpConstraintGroupCinfo$$$Z	?SetConstraintGroupCinfo@HkConstraintHandler@@QEBAXAEBVhknpConstraintGroupCinfo@@@Z
+?SetCurrentPoseBlend$HkRagdoll$$QEAAX_NM$Z	?SetCurrentPoseBlend@HkRagdoll@@QEAAX_NM@Z
 ?SetDebuggedWorld$HkDebugProcessManager$$QEAAXQEAVhknpWorld$$$Z	?SetDebuggedWorld@HkDebugProcessManager@@QEAAXQEAVhknpWorld@@@Z
 ?SetDebuggedWorld$HkSession$$QEAAXQEAVhknpWorld$$$Z	?SetDebuggedWorld@HkSession@@QEAAXQEAVhknpWorld@@@Z
 ?SetEnableCollisionsBetweenLayers$HkSession$$QEAAXPEBW4HkLayerInteraction_InteractType$$$Z	?SetEnableCollisionsBetweenLayers@HkSession@@QEAAXPEBW4HkLayerInteraction_InteractType@@@Z
 ?SetEntityLayerIndex$HkRagdoll$$QEAAXH$Z	?SetEntityLayerIndex@HkRagdoll@@QEAAXH@Z
 ?SetExpandStub$HkBuffer$$SAXP6APEAXP6APEAXPEAU1$PEAXH$Z01H$Z$Z	?SetExpandStub@HkBuffer@@SAXP6APEAXP6APEAXPEAU1@PEAXH@Z01H@Z@Z
 ?SetFlag$HkManifoldInfo$$QEAAXW4vrDestructionManifoldFlags$$$Z	?SetFlag@HkManifoldInfo@@QEAAXW4vrDestructionManifoldFlags@@@Z
+?SetGravity$HkRagdoll$$QEAAXAEBVhkVector4f$$$Z	?SetGravity@HkRagdoll@@QEAAXAEBVhkVector4f@@@Z
 ?SetGravity$HkRagdoll$$QEBAXAEBVhkVector4f$$$Z	?SetGravity@HkRagdoll@@QEBAXAEBVhkVector4f@@@Z
 ?SetGravityMultiplier$HkSession$$QEAAXM$Z	?SetGravityMultiplier@HkSession@@QEAAXM@Z
 ?SetIgnored$HkManifoldGroup$$QEAAXXZ	?SetIgnored@HkManifoldGroup@@QEAAXXZ
@@ -477,10 +481,12 @@
 ?ToHavokSpaceD$HkWorldData$$QEBA?AVhkVector4d$$V2$$Z	?ToHavokSpaceD@HkWorldData@@QEBA?AVhkVector4d@@V2@@Z
 ?ToVRageSpaceD$HkWorldData$$QEBA?AVhkVector4d$$V2$$Z	?ToVRageSpaceD@HkWorldData@@QEBA?AVhkVector4d@@V2@@Z
 ?ToVRageSpaceD$HkWorldData$$QEBA?AVhkVector4d$$VhkVector4f$$$Z	?ToVRageSpaceD@HkWorldData@@QEBA?AVhkVector4d@@VhkVector4f@@@Z
+?ToggleGravity$HkRagdoll$$QEAAX_N$Z	?ToggleGravity@HkRagdoll@@QEAAX_N@Z
 ?ToggleGravity$HkRagdoll$$QEBAX_N$Z	?ToggleGravity@HkRagdoll@@QEBAX_N@Z
 ?TriggerTestMessage$HkMainSystem$$SAXW4Level$hkLog$$H$Z	?TriggerTestMessage@HkMainSystem@@SAXW4Level@hkLog@@H@Z
 ?TriggerWarningTypes$HkMainSystem$$SAXXZ	?TriggerWarningTypes@HkMainSystem@@SAXXZ
 ?TryGetBodyBreakingLayer$HkBreakHandlerModifier$$SA_NAEAVhknpWorld$$UhknpBodyId$$AEAE$Z	?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NAEAVhknpWorld@@UhknpBodyId@@AEAE@Z
+?TryGetBodyBreakingLayer$HkBreakHandlerModifier$$SA_NPEBVhknpWorld$$UhknpBodyId$$AEAE$Z	?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NPEBVhknpWorld@@UhknpBodyId@@AEAE@Z
 ?TryGetBodyEntityLayerIndex$HkWorld$$SA_NPEBVhknpWorld$$UhknpBodyId$$AEAH$Z	?TryGetBodyEntityLayerIndex@HkWorld@@SA_NPEBVhknpWorld@@UhknpBodyId@@AEAH@Z
 ?TryGetMotionGravity$HkGravityModifier$$QEBA_NUhknpMotionId$$AEAVhkVector4f$$$Z	?TryGetMotionGravity@HkGravityModifier@@QEBA_NUhknpMotionId@@AEAVhkVector4f@@@Z
 ?TryMoveBodies$HkSession$$QEAA_NAEAVhknpWorld$$0PEAUhknpBodyId$$HH1$Z	?TryMoveBodies@HkSession@@QEAA_NAEAVhknpWorld@@0PEAUhknpBodyId@@HH1@Z

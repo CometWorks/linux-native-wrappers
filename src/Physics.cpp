@@ -605,6 +605,8 @@ using ApplyRagdollBodyImpulse_t = void(WINAPI *)(void *, int32_t, void *, void *
 ApplyRagdollBodyImpulse_t pApplyRagdollBodyImpulse;
 using AreBodiesConnected_t = uint8_t(WINAPI *)(void *, void *, uint64_t, uint64_t);
 AreBodiesConnected_t pAreBodiesConnected;
+using AreDestructionsEnabled_t = uint8_t(WINAPI *)(void *, void *, uint64_t, uint64_t);
+AreDestructionsEnabled_t pAreDestructionsEnabled;
 using AssignFrom_t = void(WINAPI *)(void *, void *);
 AssignFrom_t pAssignFrom;
 using AssignTo_t = void(WINAPI *)(void *, void *);
@@ -973,6 +975,8 @@ using SetBodiesMotionType_t = void(WINAPI *)(void *, void *, void *, void *, int
 SetBodiesMotionType_t pSetBodiesMotionType;
 using SetBodyBreakingLayer_t = void(WINAPI *)(void *, uint64_t, uint8_t);
 SetBodyBreakingLayer_t pSetBodyBreakingLayer;
+using SetBodyCollisionEnabled_t = void(WINAPI *)(void *, int32_t, int32_t);
+SetBodyCollisionEnabled_t pSetBodyCollisionEnabled;
 using SetBodyEntityLayerIndex_t = void(WINAPI *)(void *, uint64_t, uint32_t);
 SetBodyEntityLayerIndex_t pSetBodyEntityLayerIndex;
 using HkCharacterController_SetBodyInfo_t = void(WINAPI *)(void *, void *, float, int32_t);
@@ -999,6 +1003,8 @@ using SetCollisionEventsEnabled_t = void(WINAPI *)(void *, int32_t);
 SetCollisionEventsEnabled_t pSetCollisionEventsEnabled;
 using SetConstraintGroupCinfo_t = void(WINAPI *)(void *, void *);
 SetConstraintGroupCinfo_t pSetConstraintGroupCinfo;
+using SetCurrentPoseBlend_t = void(WINAPI *)(void *, int32_t, float);
+SetCurrentPoseBlend_t pSetCurrentPoseBlend;
 using HkDebugProcessManager_SetDebuggedWorld_t = void(WINAPI *)(void *, void *);
 HkDebugProcessManager_SetDebuggedWorld_t pHkDebugProcessManager_SetDebuggedWorld;
 using HkSession_SetDebuggedWorld_t = void(WINAPI *)(void *, void *);
@@ -1011,8 +1017,10 @@ using SetExpandStub_t = void(WINAPI *)(void *);
 SetExpandStub_t pSetExpandStub;
 using SetFlag_t = void(WINAPI *)(void *, uint8_t);
 SetFlag_t pSetFlag;
-using SetGravity_t = void(WINAPI *)(void *, void *);
-SetGravity_t pSetGravity;
+using HkRagdoll_SetGravity_gravity_t = void(WINAPI *)(void *, void *);
+HkRagdoll_SetGravity_gravity_t pHkRagdoll_SetGravity_gravity;
+using HkRagdoll_SetGravity_gravity_2_t = void(WINAPI *)(void *, void *);
+HkRagdoll_SetGravity_gravity_2_t pHkRagdoll_SetGravity_gravity_2;
 using SetGravityMultiplier_t = void(WINAPI *)(void *, float);
 SetGravityMultiplier_t pSetGravityMultiplier;
 using HkManifoldGroup_SetIgnored_t = void(WINAPI *)(void *);
@@ -1087,14 +1095,18 @@ using ToVRageSpaceD_t = void(WINAPI *)(void *, void *, void *);
 ToVRageSpaceD_t pToVRageSpaceD;
 using ToVRageSpaceD_1_t = void(WINAPI *)(void *, void *, void *);
 ToVRageSpaceD_1_t pToVRageSpaceD_1;
-using ToggleGravity_t = void(WINAPI *)(void *, int32_t);
-ToggleGravity_t pToggleGravity;
+using HkRagdoll_ToggleGravity_enable_t = void(WINAPI *)(void *, int32_t);
+HkRagdoll_ToggleGravity_enable_t pHkRagdoll_ToggleGravity_enable;
+using HkRagdoll_ToggleGravity_enable_2_t = void(WINAPI *)(void *, int32_t);
+HkRagdoll_ToggleGravity_enable_2_t pHkRagdoll_ToggleGravity_enable_2;
 using TriggerTestMessage_t = void(WINAPI *)(uint8_t, int32_t);
 TriggerTestMessage_t pTriggerTestMessage;
 using TriggerWarningTypes_t = void(WINAPI *)(void);
 TriggerWarningTypes_t pTriggerWarningTypes;
-using TryGetBodyBreakingLayer_t = uint8_t(WINAPI *)(void *, uint64_t, void *);
-TryGetBodyBreakingLayer_t pTryGetBodyBreakingLayer;
+using HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_t = uint8_t(WINAPI *)(void *, uint64_t, void *);
+HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_t pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer;
+using HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2_t = uint8_t(WINAPI *)(void *, uint64_t, void *);
+HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2_t pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2;
 using TryGetBodyEntityLayerIndex_t = uint8_t(WINAPI *)(void *, uint64_t, void *);
 TryGetBodyEntityLayerIndex_t pTryGetBodyEntityLayerIndex;
 using TryGetMotionGravity_t = uint8_t(WINAPI *)(void *, uint32_t, void *);
@@ -2966,6 +2978,7 @@ void initialize(const char *dll_path, const char *sidecar_path)
     pAllocateWorld = reinterpret_cast<AllocateWorld_t>(get_export("?AllocateWorld@HkSession@@QEAAAEAVhknpWorld@@_NAEBVhkVector4d@@1H@Z"));
     pApplyRagdollBodyImpulse = reinterpret_cast<ApplyRagdollBodyImpulse_t>(get_export("?ApplyRagdollBodyImpulse@HkRagdoll@@QEBAXHAEBVhkVector4d@@AEBVhkVector4f@@@Z"));
     pAreBodiesConnected = reinterpret_cast<AreBodiesConnected_t>(get_export("?AreBodiesConnected@HkConstraintHandler@@QEBA_NAEAVhknpWorld@@UhknpBodyId@@1@Z"));
+    pAreDestructionsEnabled = reinterpret_cast<AreDestructionsEnabled_t>(get_export("?AreDestructionsEnabled@HkBreakHandlerModifier@@QEAA_NPEBVhknpWorld@@UhknpBodyId@@1@Z"));
     pAssignFrom = reinterpret_cast<AssignFrom_t>(get_export("?AssignFrom@HkMaterialConfiguration@HkMaterialLibrary@@SA?AU12@AEBVhknpMaterial@@@Z"));
     pAssignTo = reinterpret_cast<AssignTo_t>(get_export("?AssignTo@HkMaterialConfiguration@HkMaterialLibrary@@QEBAXAEAVhknpMaterial@@@Z"));
     pAttachBodiesToMotion = reinterpret_cast<AttachBodiesToMotion_t>(get_export("?AttachBodiesToMotion@HkSession@@QEAAXAEAVhknpWorld@@PEBUhknpBodyId@@HPEBUhknpMotionProperties@@UhknpMotionId@@@Z"));
@@ -3150,6 +3163,7 @@ void initialize(const char *dll_path, const char *sidecar_path)
     pSetBodiesMotion = reinterpret_cast<SetBodiesMotion_t>(get_export("?SetBodiesMotion@HkWorld@@SAXAEAVhknpWorld@@PEBUhknpBodyId@@HUhknpMotionId@@@Z"));
     pSetBodiesMotionType = reinterpret_cast<SetBodiesMotionType_t>(get_export("?SetBodiesMotionType@HkSession@@QEAA?AUhknpMotionId@@AEAVhknpWorld@@PEAUhknpBodyId@@HPEAUhknpMotionProperties@@W4Enum@hknpMotionType@@@Z"));
     pSetBodyBreakingLayer = reinterpret_cast<SetBodyBreakingLayer_t>(get_export("?SetBodyBreakingLayer@HkBreakHandlerModifier@@SAXAEAVhknpWorld@@UhknpBodyId@@E@Z"));
+    pSetBodyCollisionEnabled = reinterpret_cast<SetBodyCollisionEnabled_t>(get_export("?SetBodyCollisionEnabled@HkRagdoll@@QEAAXH_N@Z"));
     pSetBodyEntityLayerIndex = reinterpret_cast<SetBodyEntityLayerIndex_t>(get_export("?SetBodyEntityLayerIndex@HkWorld@@SAXAEAVhknpWorld@@UhknpBodyId@@I@Z"));
     pHkCharacterController_SetBodyInfo = reinterpret_cast<HkCharacterController_SetBodyInfo_t>(get_export("?SetBodyInfo@HkCharacterController@@QEAAXAEBUBodyInfoPackf@@M_N@Z"));
     pHkWorld_SetBodyInfo = reinterpret_cast<HkWorld_SetBodyInfo_t>(get_export("?SetBodyInfo@HkWorld@@SAXAEAVhknpWorld@@UhknpBodyId@@AEBUBodyInfoPack@@_N@Z"));
@@ -3163,13 +3177,15 @@ void initialize(const char *dll_path, const char *sidecar_path)
     pSetColliderMassProperties = reinterpret_cast<SetColliderMassProperties_t>(get_export("?SetColliderMassProperties@@YAXPEAVhknpShape@@AEAUhkDiagonalizedMassProperties@@@Z"));
     pSetCollisionEventsEnabled = reinterpret_cast<SetCollisionEventsEnabled_t>(get_export("?SetCollisionEventsEnabled@HkRagdoll@@QEAAX_N@Z"));
     pSetConstraintGroupCinfo = reinterpret_cast<SetConstraintGroupCinfo_t>(get_export("?SetConstraintGroupCinfo@HkConstraintHandler@@QEBAXAEBVhknpConstraintGroupCinfo@@@Z"));
+    pSetCurrentPoseBlend = reinterpret_cast<SetCurrentPoseBlend_t>(get_export("?SetCurrentPoseBlend@HkRagdoll@@QEAAX_NM@Z"));
     pHkDebugProcessManager_SetDebuggedWorld = reinterpret_cast<HkDebugProcessManager_SetDebuggedWorld_t>(get_export("?SetDebuggedWorld@HkDebugProcessManager@@QEAAXQEAVhknpWorld@@@Z"));
     pHkSession_SetDebuggedWorld = reinterpret_cast<HkSession_SetDebuggedWorld_t>(get_export("?SetDebuggedWorld@HkSession@@QEAAXQEAVhknpWorld@@@Z"));
     pSetEnableCollisionsBetweenLayers = reinterpret_cast<SetEnableCollisionsBetweenLayers_t>(get_export("?SetEnableCollisionsBetweenLayers@HkSession@@QEAAXPEBW4HkLayerInteraction_InteractType@@@Z"));
     pSetEntityLayerIndex = reinterpret_cast<SetEntityLayerIndex_t>(get_export("?SetEntityLayerIndex@HkRagdoll@@QEAAXH@Z"));
     pSetExpandStub = reinterpret_cast<SetExpandStub_t>(get_export("?SetExpandStub@HkBuffer@@SAXP6APEAXP6APEAXPEAU1@PEAXH@Z01H@Z@Z"));
     pSetFlag = reinterpret_cast<SetFlag_t>(get_export("?SetFlag@HkManifoldInfo@@QEAAXW4vrDestructionManifoldFlags@@@Z"));
-    pSetGravity = reinterpret_cast<SetGravity_t>(get_export("?SetGravity@HkRagdoll@@QEBAXAEBVhkVector4f@@@Z"));
+    pHkRagdoll_SetGravity_gravity = reinterpret_cast<HkRagdoll_SetGravity_gravity_t>(get_export("?SetGravity@HkRagdoll@@QEAAXAEBVhkVector4f@@@Z"));
+    pHkRagdoll_SetGravity_gravity_2 = reinterpret_cast<HkRagdoll_SetGravity_gravity_2_t>(get_export("?SetGravity@HkRagdoll@@QEBAXAEBVhkVector4f@@@Z"));
     pSetGravityMultiplier = reinterpret_cast<SetGravityMultiplier_t>(get_export("?SetGravityMultiplier@HkSession@@QEAAXM@Z"));
     pHkManifoldGroup_SetIgnored = reinterpret_cast<HkManifoldGroup_SetIgnored_t>(get_export("?SetIgnored@HkManifoldGroup@@QEAAXXZ"));
     pHkManifoldInfo_SetIgnored = reinterpret_cast<HkManifoldInfo_SetIgnored_t>(get_export("?SetIgnored@HkManifoldInfo@@QEAAXW4vrDestructionIgnoredReason@@@Z"));
@@ -3207,10 +3223,12 @@ void initialize(const char *dll_path, const char *sidecar_path)
     pToHavokSpaceD = reinterpret_cast<ToHavokSpaceD_t>(get_export("?ToHavokSpaceD@HkWorldData@@QEBA?AVhkVector4d@@V2@@Z"));
     pToVRageSpaceD = reinterpret_cast<ToVRageSpaceD_t>(get_export("?ToVRageSpaceD@HkWorldData@@QEBA?AVhkVector4d@@V2@@Z"));
     pToVRageSpaceD_1 = reinterpret_cast<ToVRageSpaceD_1_t>(get_export("?ToVRageSpaceD@HkWorldData@@QEBA?AVhkVector4d@@VhkVector4f@@@Z"));
-    pToggleGravity = reinterpret_cast<ToggleGravity_t>(get_export("?ToggleGravity@HkRagdoll@@QEBAX_N@Z"));
+    pHkRagdoll_ToggleGravity_enable = reinterpret_cast<HkRagdoll_ToggleGravity_enable_t>(get_export("?ToggleGravity@HkRagdoll@@QEAAX_N@Z"));
+    pHkRagdoll_ToggleGravity_enable_2 = reinterpret_cast<HkRagdoll_ToggleGravity_enable_2_t>(get_export("?ToggleGravity@HkRagdoll@@QEBAX_N@Z"));
     pTriggerTestMessage = reinterpret_cast<TriggerTestMessage_t>(get_export("?TriggerTestMessage@HkMainSystem@@SAXW4Level@hkLog@@H@Z"));
     pTriggerWarningTypes = reinterpret_cast<TriggerWarningTypes_t>(get_export("?TriggerWarningTypes@HkMainSystem@@SAXXZ"));
-    pTryGetBodyBreakingLayer = reinterpret_cast<TryGetBodyBreakingLayer_t>(get_export("?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NAEAVhknpWorld@@UhknpBodyId@@AEAE@Z"));
+    pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer = reinterpret_cast<HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_t>(get_export("?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NAEAVhknpWorld@@UhknpBodyId@@AEAE@Z"));
+    pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2 = reinterpret_cast<HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2_t>(get_export("?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NPEBVhknpWorld@@UhknpBodyId@@AEAE@Z"));
     pTryGetBodyEntityLayerIndex = reinterpret_cast<TryGetBodyEntityLayerIndex_t>(get_export("?TryGetBodyEntityLayerIndex@HkWorld@@SA_NPEBVhknpWorld@@UhknpBodyId@@AEAH@Z"));
     pTryGetMotionGravity = reinterpret_cast<TryGetMotionGravity_t>(get_export("?TryGetMotionGravity@HkGravityModifier@@QEBA_NUhknpMotionId@@AEAVhkVector4f@@@Z"));
     pTryMoveBodies = reinterpret_cast<TryMoveBodies_t>(get_export("?TryMoveBodies@HkSession@@QEAA_NAEAVhknpWorld@@0PEAUhknpBodyId@@HH1@Z"));
@@ -6202,6 +6220,15 @@ uint8_t AreBodiesConnected(void * instance, void * world, uint64_t bodyA, uint64
     return pAreBodiesConnected(instance, world, bodyA, bodyB);
 }
 
+uint8_t AreDestructionsEnabled(void * instance, void * world, uint64_t bodyIdA, uint64_t bodyIdB) __asm__("\"?AreDestructionsEnabled$HkBreakHandlerModifier$$QEAA_NPEBVhknpWorld$$UhknpBodyId$$1$Z\"");
+uint8_t AreDestructionsEnabled(void * instance, void * world, uint64_t bodyIdA, uint64_t bodyIdB)
+{
+    ensure_thread_info();
+    if (!pAreDestructionsEnabled)
+        throw std::runtime_error("Missing Physics export: ?AreDestructionsEnabled@HkBreakHandlerModifier@@QEAA_NPEBVhknpWorld@@UhknpBodyId@@1@Z");
+    return pAreDestructionsEnabled(instance, world, bodyIdA, bodyIdB);
+}
+
 void AssignFrom(void * return_value, void * material) __asm__("\"?AssignFrom$HkMaterialConfiguration$HkMaterialLibrary$$SA?AU12$AEBVhknpMaterial$$$Z\"");
 void AssignFrom(void * return_value, void * material)
 {
@@ -7879,6 +7906,15 @@ void SetBodyBreakingLayer(void * world, uint64_t bodyId, uint8_t layer)
     pSetBodyBreakingLayer(world, bodyId, layer);
 }
 
+void SetBodyCollisionEnabled(void * instance, int32_t ragdollBodyIndex, int32_t enable) __asm__("\"?SetBodyCollisionEnabled$HkRagdoll$$QEAAXH_N$Z\"");
+void SetBodyCollisionEnabled(void * instance, int32_t ragdollBodyIndex, int32_t enable)
+{
+    ensure_thread_info();
+    if (!pSetBodyCollisionEnabled)
+        throw std::runtime_error("Missing Physics export: ?SetBodyCollisionEnabled@HkRagdoll@@QEAAXH_N@Z");
+    pSetBodyCollisionEnabled(instance, ragdollBodyIndex, enable);
+}
+
 void SetBodyEntityLayerIndex(void * world, uint64_t bodyId, uint32_t entityLayerIndex) __asm__("\"?SetBodyEntityLayerIndex$HkWorld$$SAXAEAVhknpWorld$$UhknpBodyId$$I$Z\"");
 void SetBodyEntityLayerIndex(void * world, uint64_t bodyId, uint32_t entityLayerIndex)
 {
@@ -7999,6 +8035,15 @@ void SetConstraintGroupCinfo(void * instance, void * groupConfiguration)
     pSetConstraintGroupCinfo(instance, groupConfiguration);
 }
 
+void SetCurrentPoseBlend(void * instance, int32_t capture, float weight) __asm__("\"?SetCurrentPoseBlend$HkRagdoll$$QEAAX_NM$Z\"");
+void SetCurrentPoseBlend(void * instance, int32_t capture, float weight)
+{
+    ensure_thread_info();
+    if (!pSetCurrentPoseBlend)
+        throw std::runtime_error("Missing Physics export: ?SetCurrentPoseBlend@HkRagdoll@@QEAAX_NM@Z");
+    pSetCurrentPoseBlend(instance, capture, weight);
+}
+
 void HkDebugProcessManager_SetDebuggedWorld(void * instance, void * worldToDebug) __asm__("\"?SetDebuggedWorld$HkDebugProcessManager$$QEAAXQEAVhknpWorld$$$Z\"");
 void HkDebugProcessManager_SetDebuggedWorld(void * instance, void * worldToDebug)
 {
@@ -8055,13 +8100,22 @@ void SetFlag(void * instance, uint8_t flag)
     pSetFlag(instance, flag);
 }
 
-void SetGravity(void * instance, void * gravity) __asm__("\"?SetGravity$HkRagdoll$$QEBAXAEBVhkVector4f$$$Z\"");
-void SetGravity(void * instance, void * gravity)
+void HkRagdoll_SetGravity_gravity(void * instance, void * gravity) __asm__("\"?SetGravity$HkRagdoll$$QEAAXAEBVhkVector4f$$$Z\"");
+void HkRagdoll_SetGravity_gravity(void * instance, void * gravity)
 {
     ensure_thread_info();
-    if (!pSetGravity)
+    if (!pHkRagdoll_SetGravity_gravity)
+        throw std::runtime_error("Missing Physics export: ?SetGravity@HkRagdoll@@QEAAXAEBVhkVector4f@@@Z");
+    pHkRagdoll_SetGravity_gravity(instance, gravity);
+}
+
+void HkRagdoll_SetGravity_gravity_2(void * instance, void * gravity) __asm__("\"?SetGravity$HkRagdoll$$QEBAXAEBVhkVector4f$$$Z\"");
+void HkRagdoll_SetGravity_gravity_2(void * instance, void * gravity)
+{
+    ensure_thread_info();
+    if (!pHkRagdoll_SetGravity_gravity_2)
         throw std::runtime_error("Missing Physics export: ?SetGravity@HkRagdoll@@QEBAXAEBVhkVector4f@@@Z");
-    pSetGravity(instance, gravity);
+    pHkRagdoll_SetGravity_gravity_2(instance, gravity);
 }
 
 void SetGravityMultiplier(void * instance, float gravityMultiplier) __asm__("\"?SetGravityMultiplier$HkSession$$QEAAXM$Z\"");
@@ -8399,13 +8453,22 @@ void ToVRageSpaceD_1(void * instance, void * return_value, void * position)
     pToVRageSpaceD_1(instance, return_value, position);
 }
 
-void ToggleGravity(void * instance, int32_t enable) __asm__("\"?ToggleGravity$HkRagdoll$$QEBAX_N$Z\"");
-void ToggleGravity(void * instance, int32_t enable)
+void HkRagdoll_ToggleGravity_enable(void * instance, int32_t enable) __asm__("\"?ToggleGravity$HkRagdoll$$QEAAX_N$Z\"");
+void HkRagdoll_ToggleGravity_enable(void * instance, int32_t enable)
 {
     ensure_thread_info();
-    if (!pToggleGravity)
+    if (!pHkRagdoll_ToggleGravity_enable)
+        throw std::runtime_error("Missing Physics export: ?ToggleGravity@HkRagdoll@@QEAAX_N@Z");
+    pHkRagdoll_ToggleGravity_enable(instance, enable);
+}
+
+void HkRagdoll_ToggleGravity_enable_2(void * instance, int32_t enable) __asm__("\"?ToggleGravity$HkRagdoll$$QEBAX_N$Z\"");
+void HkRagdoll_ToggleGravity_enable_2(void * instance, int32_t enable)
+{
+    ensure_thread_info();
+    if (!pHkRagdoll_ToggleGravity_enable_2)
         throw std::runtime_error("Missing Physics export: ?ToggleGravity@HkRagdoll@@QEBAX_N@Z");
-    pToggleGravity(instance, enable);
+    pHkRagdoll_ToggleGravity_enable_2(instance, enable);
 }
 
 void TriggerTestMessage(uint8_t level, int32_t testMessageIndex) __asm__("\"?TriggerTestMessage$HkMainSystem$$SAXW4Level$hkLog$$H$Z\"");
@@ -8426,13 +8489,22 @@ void TriggerWarningTypes(void)
     pTriggerWarningTypes();
 }
 
-uint8_t TryGetBodyBreakingLayer(void * world, uint64_t bodyId, void * outLayer) __asm__("\"?TryGetBodyBreakingLayer$HkBreakHandlerModifier$$SA_NAEAVhknpWorld$$UhknpBodyId$$AEAE$Z\"");
-uint8_t TryGetBodyBreakingLayer(void * world, uint64_t bodyId, void * outLayer)
+uint8_t HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer(void * world, uint64_t bodyId, void * outLayer) __asm__("\"?TryGetBodyBreakingLayer$HkBreakHandlerModifier$$SA_NAEAVhknpWorld$$UhknpBodyId$$AEAE$Z\"");
+uint8_t HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer(void * world, uint64_t bodyId, void * outLayer)
 {
     ensure_thread_info();
-    if (!pTryGetBodyBreakingLayer)
+    if (!pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer)
         throw std::runtime_error("Missing Physics export: ?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NAEAVhknpWorld@@UhknpBodyId@@AEAE@Z");
-    return pTryGetBodyBreakingLayer(world, bodyId, outLayer);
+    return pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer(world, bodyId, outLayer);
+}
+
+uint8_t HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2(void * world, uint64_t bodyId, void * outLayer) __asm__("\"?TryGetBodyBreakingLayer$HkBreakHandlerModifier$$SA_NPEBVhknpWorld$$UhknpBodyId$$AEAE$Z\"");
+uint8_t HkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2(void * world, uint64_t bodyId, void * outLayer)
+{
+    ensure_thread_info();
+    if (!pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2)
+        throw std::runtime_error("Missing Physics export: ?TryGetBodyBreakingLayer@HkBreakHandlerModifier@@SA_NPEBVhknpWorld@@UhknpBodyId@@AEAE@Z");
+    return pHkBreakHandlerModifier_TryGetBodyBreakingLayer_world_bodyId_outLayer_2(world, bodyId, outLayer);
 }
 
 uint8_t TryGetBodyEntityLayerIndex(void * world, uint64_t bodyId, void * outLayer) __asm__("\"?TryGetBodyEntityLayerIndex$HkWorld$$SA_NPEBVhknpWorld$$UhknpBodyId$$AEAH$Z\"");
