@@ -19,10 +19,10 @@ void Init(const char *, const char *) {}
 Presenter *StartPresenter() { return new Presenter; }
 void DisposePresenter(Presenter *presenter) { delete presenter; }
 
-void Present(Presenter *, void *swap_chain, std::int32_t sync_interval, std::int32_t flags)
+std::int32_t Present(Presenter *, void *swap_chain, std::int32_t sync_interval, std::int32_t flags)
 {
     using PresentFunction = std::int32_t(WINAPI *)(void *, std::int32_t, std::int32_t);
-    vtable_function<PresentFunction>(swap_chain, 8)(swap_chain, sync_interval, flags);
+    return vtable_function<PresentFunction>(swap_chain, 8)(swap_chain, sync_interval, flags);
 }
 
 std::int32_t ResizeBuffers(Presenter *, void *swap_chain, std::uint32_t buffer_count,
