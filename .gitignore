@@ -11,6 +11,9 @@
 /dist/
 /validation/
 
+# NVIDIA NGX SDK and Vulkan headers fetched by tools/fetch_dlss_sdk.sh.
+/external/
+
 # Python bytecode caches.
 __pycache__/
 
