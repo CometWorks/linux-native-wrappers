@@ -31,6 +31,12 @@ RELEASE_WORLD = "?ReleaseWorld@HkSession@@QEAAXAEAVhknpWorld@@@Z"
 SUBSCRIBE_MUTATION = "?SubscribeToMutation@@YAXPEBVhknpShape@@PEAX@Z"
 UNSUBSCRIBE_MUTATION = "?UnsubscribeFromMutation@@YAXPEBVhknpShape@@PEAX@Z"
 SET_CHARACTER_BODY_INFO = "?SetBodyInfo@HkCharacterController@@QEAAXAEBUBodyInfoPackf@@M_N@Z"
+# Native members that call the controller's own virtuals: they must see the Win64 vtable, not the SysV bridges.
+CHARACTER_NATIVE_MEMBERS = {
+    SET_CHARACTER_BODY_INFO,
+    "?GetBodyInfo@HkCharacterController@@QEAA?AUBodyInfoPackf@@XZ",
+    "?IsFloating@HkCharacterController@@QEBA_NXZ",
+}
 
 PRIMITIVES = {
     "void": "void", "bool": "bool4", "byte": "u1", "sbyte": "i1",
@@ -364,7 +370,7 @@ def emit(signatures):
                 f"    sysv_mutation_callback = {names[1]};",
                 f"    {names[1]} = {names[1]} ? reinterpret_cast<void *>(&mutation_bridge) : nullptr;",
             ]
-        elif entry_point == SET_CHARACTER_BODY_INFO:
+        elif entry_point in CHARACTER_NATIVE_MEMBERS:
             lines += [
                 f"    auto &vtable = *reinterpret_cast<void ***>({first});",
                 "    struct RestoreVtable { void **&target; void **previous; ~RestoreVtable() { target = previous; } };",

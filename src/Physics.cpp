@@ -6840,6 +6840,10 @@ void HkCharacterController_GetBodyInfo(void * instance, void * return_value)
     ensure_thread_info();
     if (!pHkCharacterController_GetBodyInfo)
         throw std::runtime_error("Missing Physics export: ?GetBodyInfo@HkCharacterController@@QEAA?AUBodyInfoPackf@@XZ");
+    auto &vtable = *reinterpret_cast<void ***>(instance);
+    struct RestoreVtable { void **&target; void **previous; ~RestoreVtable() { target = previous; } };
+    RestoreVtable restore{vtable, vtable};
+    vtable = character_original_vtable;
     pHkCharacterController_GetBodyInfo(instance, return_value);
 }
 
@@ -7459,6 +7463,10 @@ uint8_t IsFloating(void * instance)
     ensure_thread_info();
     if (!pIsFloating)
         throw std::runtime_error("Missing Physics export: ?IsFloating@HkCharacterController@@QEBA_NXZ");
+    auto &vtable = *reinterpret_cast<void ***>(instance);
+    struct RestoreVtable { void **&target; void **previous; ~RestoreVtable() { target = previous; } };
+    RestoreVtable restore{vtable, vtable};
+    vtable = character_original_vtable;
     return pIsFloating(instance);
 }
 
