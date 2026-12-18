@@ -69,6 +69,8 @@ void WINAPI contact_impulse_bridge(uint64_t body_a, uint64_t body_b, void *manif
         callback(body_a, body_b, manifold, impulses, world, material_a, material_b, projected_velocities, shape_key_a, shape_key_b);
 }
 
+void ensure_thread_info();
+
 void *character_original_vtable[20];
 void *character_vtable[20];
 std::once_flag character_vtable_once;
@@ -76,6 +78,7 @@ std::once_flag character_vtable_once;
 template<std::size_t Index, typename Return, typename... Args>
 Return character_call(void *instance, Args... args)
 {
+    ensure_thread_info();
     using Function = Return(WINAPI *)(void *, Args...);
     return reinterpret_cast<Function>(character_original_vtable[Index])(instance, args...);
 }
@@ -7930,7 +7933,10 @@ void HkCharacterController_SetBodyInfo(void * instance, void * info, float invSt
     ensure_thread_info();
     if (!pHkCharacterController_SetBodyInfo)
         throw std::runtime_error("Missing Physics export: ?SetBodyInfo@HkCharacterController@@QEAAXAEBUBodyInfoPackf@@M_N@Z");
-    *reinterpret_cast<void ***>(instance) = character_original_vtable;
+    auto &vtable = *reinterpret_cast<void ***>(instance);
+    struct RestoreVtable { void **&target; void **previous; ~RestoreVtable() { target = previous; } };
+    RestoreVtable restore{vtable, vtable};
+    vtable = character_original_vtable;
     pHkCharacterController_SetBodyInfo(instance, info, invStepDelta, forceTeleport);
 }
 
