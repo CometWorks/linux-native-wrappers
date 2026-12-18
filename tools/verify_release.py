@@ -36,8 +36,11 @@ def verify(dist):
             commits.add(manifest['sourceCommit'])
             dirty_states.add(manifest['sourceDirty'])
             libraries = manifest['libraries']
-            assert {p.name for p in paths['runtime'].iterdir()} == {entry['file'] for entry in libraries}
-            assert {p.name for p in paths['debug'].iterdir()} == {entry['file'] for entry in libraries}
+            # Besides the libraries, runtime and debug archives may carry the same license texts.
+            notices = {p.name for p in paths['runtime'].iterdir() if not p.name.endswith('.so')}
+            assert all(name.endswith('.txt') for name in notices), notices
+            assert {p.name for p in paths['runtime'].iterdir()} == {entry['file'] for entry in libraries} | notices
+            assert {p.name for p in paths['debug'].iterdir()} == {entry['file'] for entry in libraries} | notices
             assert {p.name for p in paths['symbols'].iterdir()} == {'symbols.json'} | {e['symbols'] for e in libraries}
             for entry in libraries:
                 runtime = paths['runtime'] / entry['file']
