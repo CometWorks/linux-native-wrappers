@@ -31,6 +31,12 @@ RELEASE_WORLD = "?ReleaseWorld@HkSession@@QEAAXAEAVhknpWorld@@@Z"
 SUBSCRIBE_MUTATION = "?SubscribeToMutation@@YAXPEBVhknpShape@@PEAX@Z"
 UNSUBSCRIBE_MUTATION = "?UnsubscribeFromMutation@@YAXPEBVhknpShape@@PEAX@Z"
 SET_CHARACTER_BODY_INFO = "?SetBodyInfo@HkCharacterController@@QEAAXAEBUBodyInfoPackf@@M_N@Z"
+# Native members that call the controller's own virtuals: they must see the Win64 vtable, not the SysV bridges.
+CHARACTER_NATIVE_MEMBERS = {
+    SET_CHARACTER_BODY_INFO,
+    "?GetBodyInfo@HkCharacterController@@QEAA?AUBodyInfoPackf@@XZ",
+    "?IsFloating@HkCharacterController@@QEBA_NXZ",
+}
 
 PRIMITIVES = {
     "void": "void", "bool": "bool4", "byte": "u1", "sbyte": "i1",
@@ -227,6 +233,8 @@ def emit(signatures):
         "        callback(body_a, body_b, manifold, impulses, world, material_a, material_b, projected_velocities, shape_key_a, shape_key_b);",
         "}",
         "",
+        "void ensure_thread_info();",
+        "",
         "void *character_original_vtable[20];",
         "void *character_vtable[20];",
         "std::once_flag character_vtable_once;",
@@ -234,6 +242,7 @@ def emit(signatures):
         "template<std::size_t Index, typename Return, typename... Args>",
         "Return character_call(void *instance, Args... args)",
         "{",
+        "    ensure_thread_info();",
         "    using Function = Return(WINAPI *)(void *, Args...);",
         "    return reinterpret_cast<Function>(character_original_vtable[Index])(instance, args...);",
         "}",
@@ -361,8 +370,13 @@ def emit(signatures):
                 f"    sysv_mutation_callback = {names[1]};",
                 f"    {names[1]} = {names[1]} ? reinterpret_cast<void *>(&mutation_bridge) : nullptr;",
             ]
-        elif entry_point == SET_CHARACTER_BODY_INFO:
-            lines.append(f"    *reinterpret_cast<void ***>({first}) = character_original_vtable;")
+        elif entry_point in CHARACTER_NATIVE_MEMBERS:
+            lines += [
+                f"    auto &vtable = *reinterpret_cast<void ***>({first});",
+                "    struct RestoreVtable { void **&target; void **previous; ~RestoreVtable() { target = previous; } };",
+                "    RestoreVtable restore{vtable, vtable};",
+                "    vtable = character_original_vtable;",
+            ]
         elif entry_point == SET_EXPAND:
             lines += [f"    sysv_expand_callback = {first};", f"    {first} = reinterpret_cast<void *>(&expand_bridge);"]
         elif entry_point == SET_DELETION:
