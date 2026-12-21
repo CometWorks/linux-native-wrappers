@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.13)
 
-project(NativeWrappers VERSION 1.0.2 LANGUAGES CXX)
+project(NativeWrappers VERSION 1.0.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -175,6 +175,54 @@ target_compile_options(Slug PRIVATE -Wall -fpermissive -fPIC -fno-reorder-blocks
 target_compile_options(Physics PRIVATE -Wall -fpermissive -fPIC -fno-reorder-blocks-and-partition)
 target_compile_options(Voxels PRIVATE -Wall -fpermissive -fPIC)
 
+# NVIDIA wrappers for SE2, native libraries in place of NvApiWrapper.dll and
+# NvNgxWrapper.dll rather than PE-loader shims. NvApiWrapper only needs NVML at
+# run time. NvNgxWrapper needs the NVIDIA NGX SDK and the Vulkan headers at build
+# time, which tools/fetch_dlss_sdk.sh fetches; neither is committed here.
+add_library(
+        NvApiWrapper
+        SHARED
+        src/NvApiWrapper.cpp
+)
+set_target_properties(NvApiWrapper PROPERTIES
+        CXX_VISIBILITY_PRESET hidden
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+)
+target_link_libraries(NvApiWrapper PRIVATE ${CMAKE_DL_LIBS})
+target_compile_options(NvApiWrapper PRIVATE -Wall -Wextra -fPIC)
+target_link_options(NvApiWrapper PRIVATE -Wl,--no-undefined)
+
+set(DLSS_SDK "" CACHE PATH "NVIDIA DLSS SDK with include/ and lib/Linux_x86_64/ (tools/fetch_dlss_sdk.sh)")
+set(VULKAN_HEADERS "" CACHE PATH "Khronos Vulkan-Headers checkout (tools/fetch_dlss_sdk.sh)")
+if(DLSS_SDK OR VULKAN_HEADERS)
+    if(NOT EXISTS "${DLSS_SDK}/include/nvsdk_ngx_vk.h"
+            OR NOT EXISTS "${DLSS_SDK}/lib/Linux_x86_64/libnvsdk_ngx.a"
+            OR NOT EXISTS "${VULKAN_HEADERS}/include/vulkan/vulkan.h")
+        message(FATAL_ERROR "DLSS_SDK and VULKAN_HEADERS must both point at a tools/fetch_dlss_sdk.sh fetch")
+    endif()
+    find_package(Threads REQUIRED)
+    add_library(
+            NvNgxWrapper
+            SHARED
+            src/NvNgxWrapper.cpp
+    )
+    set_target_properties(NvNgxWrapper PROPERTIES
+            CXX_VISIBILITY_PRESET hidden
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    target_include_directories(NvNgxWrapper SYSTEM PRIVATE
+            "${DLSS_SDK}/include" "${VULKAN_HEADERS}/include")
+    target_link_libraries(NvNgxWrapper PRIVATE
+            "${DLSS_SDK}/lib/Linux_x86_64/libnvsdk_ngx.a" ${CMAKE_DL_LIBS} Threads::Threads)
+    target_compile_options(NvNgxWrapper PRIVATE -Wall -Wextra -Wno-missing-field-initializers -fPIC)
+    # Only the NvNgxWrapper.dll entry points are exported, not the NGX SDK's own symbols.
+    target_link_options(NvNgxWrapper PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined)
+    # Shipped beside the library, as the NVIDIA RTX SDKs License requires.
+    configure_file("${DLSS_SDK}/LICENSE.txt" "${CMAKE_BINARY_DIR}/NVIDIA-RTX-SDK-LICENSE.txt" COPYONLY)
+else()
+    message(STATUS "DLSS_SDK is not set; libNvNgxWrapper.so will not be built")
+endif()
+
 add_executable(generate_pe_sidecar
         src/pe_sidecar.cpp
         tools/generate_pe_sidecar.cpp)
@@ -235,9 +283,11 @@ if(BUILD_TESTING)
             TIMEOUT 60
             ENVIRONMENT "ASAN_OPTIONS=allocator_may_return_null=1:handle_segv=0")
 
+    # NvNgxWrapper has no ms_abi code, and the NGX SDK it links was built with the
+    # traditional TLS dialect, so it is not checked.
     set(WRAPPER_LIBRARY_FILES "")
     foreach(wrapper IN ITEMS RecastDetour Havok VRageNative D3DCompiler KytheraV2
-            PlatformWindows Slug Physics Voxels)
+            PlatformWindows Slug Physics Voxels NvApiWrapper)
         list(APPEND WRAPPER_LIBRARY_FILES "$<TARGET_FILE:${wrapper}>")
     endforeach()
     add_test(NAME tls_dialect
@@ -261,6 +311,18 @@ if(BUILD_TESTING)
     set_tests_properties(ms_abi_tls PROPERTIES
             TIMEOUT 30
             ENVIRONMENT "GLIBC_TUNABLES=glibc.rtld.optional_static_tls=0")
+
+    # Without an NVIDIA GPU, as in CI, this covers the paths that must fail cleanly.
+    add_executable(nvidia_wrappers_test tests/nvidia_wrappers.cpp)
+    target_link_libraries(nvidia_wrappers_test PRIVATE ${CMAKE_DL_LIBS})
+    target_compile_options(nvidia_wrappers_test PRIVATE -Wall)
+    if(TARGET NvNgxWrapper)
+        add_test(NAME nvidia_wrappers
+                COMMAND nvidia_wrappers_test $<TARGET_FILE:NvApiWrapper> $<TARGET_FILE:NvNgxWrapper>)
+    else()
+        add_test(NAME nvidia_wrappers COMMAND nvidia_wrappers_test $<TARGET_FILE:NvApiWrapper>)
+    endif()
+    set_tests_properties(nvidia_wrappers PROPERTIES TIMEOUT 30)
 
     if(BIN64 AND EXISTS "${BIN64}/d3dcompiler_47.dll")
         add_test(NAME d3dcompiler_preprocess

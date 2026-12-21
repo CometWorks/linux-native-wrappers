@@ -7,8 +7,8 @@ between the System V and Microsoft x64 ABIs, and implement the Win32 and CRT
 functions those DLLs need. Events and semaphores use ntsync when `/dev/ntsync`
 is available, with Linux synchronization primitives as the fallback.
 
-PlatformWindows is an exception. It is a native presenter adapter and does
-not load a Windows DLL.
+PlatformWindows, NvApiWrapper and NvNgxWrapper are exceptions. They are
+native Linux libraries and do not load a Windows DLL.
 
 ## Libraries built
 
@@ -23,9 +23,50 @@ not load a Windows DLL.
 | `libVRage.Slug.Native.so` | SE2 | Loads `VRage.Slug.Native.dll` for text rendering |
 | `libVRage.Physics.Native.so` | SE2 | Loads `VRage.Physics.Native.dll` for physics |
 | `libVRage.Voxels.Native.so` | SE2 | Loads `VRage.Voxels.Native.dll` for voxels |
+| `libNvApiWrapper.so` | SE2 | Answers `NvApiWrapper.dll` from NVML for GPU and driver details |
+| `libNvNgxWrapper.so` | SE2 | Replaces `NvNgxWrapper.dll`: DLSS Super Resolution through NVIDIA's Vulkan NGX |
 
 CMake also builds the `generate_pe_sidecar` and `d3dcompiler_tool` command-line
-tools. Release archives contain only the shared libraries in the table.
+tools. Release archives contain only the shared libraries in the table, plus
+`NVIDIA-RTX-SDK-LICENSE.txt` in the SE2 archives.
+
+## NVIDIA DLSS
+
+SE2 drives DLSS through `NvNgxWrapper.dll`, a thin D3D12 layer over NVIDIA's
+NGX SDK, and reads GPU details through `NvApiWrapper.dll`. On Linux the game's
+D3D12 device is vkd3d-proton, so `libNvNgxWrapper.so` implements the same
+exports on NGX's Vulkan API instead. It gets the Vulkan instance, device and
+images behind the game's D3D12 objects from vkd3d-proton's
+`ID3D12DXVKInteropDevice1` interface, and records NGX's work into the game's
+own D3D12 command lists with `BeginVkCommandBufferInterop`. Image views for
+NGX are created once per game resource and kept, together with a reference
+on the resource, until the resource has gone unused for eight evaluations or
+the DLSS feature is released. `libNvApiWrapper.so` answers the NvApi exports
+from NVML.
+
+At run time they need the NVIDIA driver (`libnvidia-ml.so.1`,
+`libnvidia-ngx.so.1`), vkd3d-proton with the interop interface (the one in
+`se2-dependencies.tar.gz` has it), and NVIDIA's DLSS runtime,
+`libnvidia-ngx-dlss.so.<version>`. That runtime is not built or shipped
+here; the consumer installs it next to `libNvNgxWrapper.so` or in a directory
+listed in `SE2_DLSS_PATH`. Without the driver, NVML reports
+`NVAPI_LIBRARY_NOT_FOUND`, and every NGX entry point returns an NGX failure
+code instead of crashing, which the game handles by turning DLSS off.
+`SE2_NGX_LOG=1` (or `verbose`) echoes NGX's log to stderr; NGX writes its log
+files under `~/.cache/SpaceEngineers2/NGX` either way.
+
+`libNvNgxWrapper.so` builds against the NGX headers and links NVIDIA's
+`libnvsdk_ngx.a` from the [DLSS SDK](https://github.com/NVIDIA/DLSS).
+Neither is committed here. `tools/fetch_dlss_sdk.sh` fetches them, and the
+Vulkan headers, at pinned versions and checks the library's SHA-256:
+
+```bash
+tools/fetch_dlss_sdk.sh external
+cmake -S . -B build -DDLSS_SDK=$PWD/external/DLSS -DVULKAN_HEADERS=$PWD/external/Vulkan-Headers
+```
+
+Without `DLSS_SDK`, everything except `libNvNgxWrapper.so` builds as before.
+`build_and_package.sh` always fetches the SDK, so release archives include it.
 
 ## Runtime setup and limits
 
@@ -156,9 +197,10 @@ A normal build has these self-contained tests:
 | `thread_id_dll_attach` | PE thread attach, detach, TLS, and FLS lifetime |
 | `windows_memory` | Windows memory and runtime behavior |
 | `crt_qsort` | Shared-library ABI bridge; repeated, nested, concurrent and empty/single-item sorts |
-| `tls_dialect` | No wrapper library imports `__tls_get_addr` (see above) |
+| `tls_dialect` | No wrapper library except `libNvNgxWrapper.so`, which has no `ms_abi` code, imports `__tls_get_addr` (see above) |
 | `ntsync_init_event`, `ntsync_init_semaphore` | Each API initializes ntsync independently in a fresh process and completes a shared-library round trip when the device is accessible |
 | `ms_abi_tls` | An `ms_abi` function in a shared library keeps register values across a thread-local access, with dynamic TLS resolution forced |
+| `nvidia_wrappers` | The NvApi and NGX exports fail cleanly without a vkd3d-proton device or NVIDIA driver, and report the driver consistently when one is present |
 
 No C++ test compiles the wrapper sources into its executable; they link or load shared
 libraries instead. In an executable the compiler uses static TLS models, so a
@@ -352,3 +394,8 @@ The project is licensed under AGPL-3.0; see [LICENSE](LICENSE).
 Please contact us for alternate licensing. The bundled Linux ntsync
 UAPI header in `src/linux/ntsync.h` carries its own
 `GPL-2.0 WITH Linux-syscall-note` SPDX identifier.
+
+`src/NvNgxWrapper.cpp` carries an additional permission under AGPL-3.0
+section 7 for linking with the NVIDIA NGX SDK, which is licensed under the
+NVIDIA RTX SDKs License (`NVIDIA-RTX-SDK-LICENSE.txt`, shipped with the SE2
+archives). The SDK and NVIDIA's DLSS runtime are not part of this repository.
