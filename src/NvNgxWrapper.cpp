@@ -11,9 +11,8 @@
 // any covered work, by linking or combining it with the NVIDIA NGX SDK (the NGX headers and
 // libnvsdk_ngx.a from https://github.com/NVIDIA/DLSS) or a modified version of it, containing
 // parts covered by the terms of the NVIDIA RTX SDKs License, the licensors of this library
-// grant you additional permission to convey the resulting work. Corresponding Source for a
-// non-source form of such a combination shall not include the source code for the parts of
-// the NVIDIA NGX SDK used as well as that of the covered work.
+// grant you additional permission to convey the resulting work. Corresponding Source for the
+// resulting work need not include source code for the NVIDIA NGX SDK.
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
 
