@@ -20,8 +20,9 @@
 //   --threads N        Havok worker threads (default 1)
 //   --report N         print a status line every N steps (default 5000)
 //   --keep-going       count violations instead of exiting on the first one
-//   --fix              apply the Bugfixes plugin's workaround (HavokEndOfStepCallbackPatch) on every
-//                      listener detach
+//   --fix              apply the Bugfixes plugin's workarounds (HavokEndOfStepCallbackPatch and
+//                      HavokListenerSlotPatch) on every listener detach
+//   --no-slot-fix      with --fix: leave out HavokListenerSlotPatch
 // exit code: 0 clean, 1 violation found, 2 usage, 3 setup failure
 
 #include <algorithm>
@@ -74,6 +75,7 @@ void HkRigidBodyCinfo_SetRestitution(void *, float);
 void HkRigidBodyCinfo_CalculateBoxInertiaTensor(void *, Vector3, float);
 void *HkRigidBody_CreateWithCustomVelocity(void *);
 void HkRigidBody_SetLinearVelocity(void *, Vector3);
+void HkReferenceObject_AddReference(void *);
 void HkReferenceObject_RemoveReference(void *);
 void *HkContactListener_Create(void *, void *, void *, int32_t);
 void HkEntity_SetContactListener(void *, void *, bool);
@@ -446,6 +448,30 @@ static void purge(const PendingPurge &p)
     }
 }
 
+// ---- the Bugfixes plugin's HavokListenerSlotPatch.cs ----
+// Detaching only nulls the listener's slot in the body's array ({ T* data; ushort size; ushort capacity; }
+// at +0x290). Workers drop null slots in the contact callbacks without a lock, and two of them on one body
+// take the size from 1 to 65535 and shift the heap behind the array. So drop the slot here.
+static bool g_slot_fix = true;
+static long g_null_slots; // seen at the start of a step, when the workers are about to run
+static std::vector<void *> g_pending_slots;
+
+static int drop_null_slots(void *body, bool count_only)
+{
+    void **slots = *reinterpret_cast<void ***>(static_cast<char *>(body) + 0x290);
+    auto *size = reinterpret_cast<uint16_t *>(static_cast<char *>(body) + 0x298);
+    int kept = 0, before = *size;
+    for (int i = 0; i < before; ++i)
+        if (slots[i]) {
+            if (!count_only)
+                slots[kept] = slots[i];
+            ++kept;
+        }
+    if (!count_only)
+        *size = static_cast<uint16_t>(kept);
+    return before - kept;
+}
+
 static void set_contact_listener(void *body, void *listener, bool value)
 {
     if (g_fix && !value && *reinterpret_cast<void **>(static_cast<char *>(body) + 0x10)) { // in a world
@@ -462,6 +488,14 @@ static void set_contact_listener(void *body, void *listener, bool value)
             purge(p);
     }
     HkEntity_SetContactListener(body, listener, value);
+    if (g_fix && g_slot_fix && !value) {
+        if (!g_in_step) {
+            drop_null_slots(body, false);
+        } else {
+            HkReferenceObject_AddReference(body);
+            g_pending_slots.push_back(body);
+        }
+    }
 }
 
 static void *g_box_shape;
@@ -560,7 +594,7 @@ int main(int argc, char **argv)
 {
     if (argc < 4) {
         std::fprintf(stderr, "usage: %s Havok.dll sidecar SCENARIO [--steps N] [--seed N] [--bodies N] "
-                             "[--churn P] [--threads N] [--report N] [--keep-going] [--fix]\n", argv[0]);
+                             "[--churn P] [--threads N] [--report N] [--keep-going] [--fix] [--no-slot-fix]\n", argv[0]);
         return 2;
     }
     g_scenario = argv[3];
@@ -578,6 +612,7 @@ int main(int argc, char **argv)
         else if (a == "--report") report_every = next();
         else if (a == "--keep-going") keep_going = true;
         else if (a == "--fix") g_fix = true;
+        else if (a == "--no-slot-fix") g_slot_fix = false;
         else { std::fprintf(stderr, "unknown option %s\n", argv[i]); return 2; }
     }
     std::string scenario = g_scenario;
@@ -723,6 +758,16 @@ int main(int argc, char **argv)
         for (auto &b : g_bodies)
             if (b.pending_removal && *reinterpret_cast<void **>(static_cast<char *>(b.body) + 0x10) == nullptr)
                 b.pending_removal = false;
+        int null_slots = 0;
+        for (auto &b : g_bodies)
+            null_slots += drop_null_slots(b.body, true);
+        g_null_slots += null_slots;
+        if (g_fix && g_slot_fix && null_slots) {
+            std::printf("VIOLATION (step %ld, scenario %s): null listener slot at the start of a step\n", g_step, g_scenario);
+            if (!keep_going)
+                return 1;
+            ++g_violations;
+        }
         HkWorld_UnmarkForWrite(g_world);
         HkWorld_InitMtStep(g_world, queue, dt);
         HkJobQueue_SetWaitPolicy(queue, 0); // WAIT_UNTIL_ALL_WORK_COMPLETE
@@ -736,6 +781,11 @@ int main(int argc, char **argv)
         for (const auto &p : g_pending_purges)
             purge(p);
         g_pending_purges.clear();
+        for (void *body : g_pending_slots) {
+            drop_null_slots(body, false);
+            HkReferenceObject_RemoveReference(body);
+        }
+        g_pending_slots.clear();
         HkWorld_MarkForWrite(g_world);
         while (g_respawn > 0) {
             g_bodies.push_back(spawn_body(spawn_position()));
@@ -761,6 +811,7 @@ int main(int argc, char **argv)
             std::fflush(stdout);
         }
     }
-    std::printf("done: %ld steps, fix-dropped=%ld, violations=%ld\n", g_step, g_fix_dropped, g_violations);
+    std::printf("done: %ld steps, fix-dropped=%ld, null-slots=%ld, violations=%ld\n", g_step, g_fix_dropped, g_null_slots,
+                g_violations);
     return g_violations ? 1 : 0;
 }
