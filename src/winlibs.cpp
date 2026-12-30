@@ -110,9 +110,15 @@ struct processor_topology {
     std::vector<ULONG_PTR> core_masks;
 };
 
+// Same size as nt_thread_context::local_storage, which the PE loader indexes
+// with the TLS index of an image.
+static constexpr DWORD MAX_TLS_INDEXES = 1024;
+// pthread key + 1 of each allocated TLS index, 0 if the index is free. Index 0
+// is never handed out. Only TlsGetValue reads without g_tls_mutex, because
+// Havok calls it thousands of times per physics step from all its workers.
+static std::array<std::atomic<uint32_t>, MAX_TLS_INDEXES> g_tls_keys{};
 static std::mutex g_tls_mutex;
-static DWORD g_next_tls_index = 1;
-static std::unordered_map<DWORD, pthread_key_t> g_tls_keys;
+static DWORD g_last_tls_index = 0;
 static thread_local DWORD g_last_error;
 static constexpr DWORD ERROR_INSUFFICIENT_BUFFER = 122;
 static constexpr size_t MAX_FLS_SLOTS = 1024;
@@ -696,43 +702,62 @@ WINAPI BOOL CloseHandle(HANDLE hObject) {
 }
 
 WINAPI LPVOID TlsGetValue(DWORD dwTlsIndex) {
-    std::lock_guard<std::mutex> lock(g_tls_mutex);
-    auto it = g_tls_keys.find(dwTlsIndex);
-    if (it == g_tls_keys.end()) {
+    if (dwTlsIndex >= MAX_TLS_INDEXES)
         return nullptr;
-    }
-    return pthread_getspecific(it->second);
+    // Lock-free, also safe against a concurrent TlsFree. If the pthread key
+    // loaded here is deleted and its number reused for another TLS index, this
+    // thread reads null: it can only have a value under the new key after its
+    // own TlsSetValue, which took the mutex after TlsFree cleared this entry.
+    uint32_t key = g_tls_keys[dwTlsIndex].load(std::memory_order_acquire);
+    return key ? pthread_getspecific(key - 1) : nullptr;
 }
 
 WINAPI DWORD TlsAlloc() {
+    // POSIX: a new key reads null in every thread, so a reused index never
+    // shows a value from before its TlsFree.
     pthread_key_t key;
     if (pthread_key_create(&key, nullptr) != 0) {
         return 0xffffffffu;
     }
     std::lock_guard<std::mutex> lock(g_tls_mutex);
-    DWORD index = g_next_tls_index++;
-    g_tls_keys[index] = key;
-    return index;
+    // Continue after the last index handed out instead of taking the lowest
+    // free one, so a freed index stays invalid for as long as possible.
+    for (DWORD i = 1; i < MAX_TLS_INDEXES; ++i) {
+        DWORD index = g_last_tls_index % (MAX_TLS_INDEXES - 1) + 1;
+        g_last_tls_index = index;
+        if (g_tls_keys[index].load(std::memory_order_relaxed))
+            continue;
+        g_tls_keys[index].store(key + 1, std::memory_order_release);
+        return index;
+    }
+    pthread_key_delete(key);
+    return 0xffffffffu;
 }
 
 WINAPI BOOL TlsFree(DWORD dwTlsIndex) {
-    std::lock_guard<std::mutex> lock(g_tls_mutex);
-    auto it = g_tls_keys.find(dwTlsIndex);
-    if (it == g_tls_keys.end()) {
+    if (dwTlsIndex >= MAX_TLS_INDEXES)
         return FALSE;
-    }
-    pthread_key_delete(it->second);
-    g_tls_keys.erase(it);
+    std::lock_guard<std::mutex> lock(g_tls_mutex);
+    // Clear the entry first: once deleted, the key number can go to any other
+    // pthread_key_create caller in the process, which does not take this mutex.
+    uint32_t key = g_tls_keys[dwTlsIndex].exchange(0, std::memory_order_acq_rel);
+    if (!key)
+        return FALSE;
+    pthread_key_delete(key - 1);
     return TRUE;
 }
 
 WINAPI BOOL TlsSetValue(DWORD dwTlsIndex, LPVOID lpTlsValue) {
-    std::lock_guard<std::mutex> lock(g_tls_mutex);
-    auto it = g_tls_keys.find(dwTlsIndex);
-    if (it == g_tls_keys.end()) {
+    if (dwTlsIndex >= MAX_TLS_INDEXES)
         return FALSE;
-    }
-    return pthread_setspecific(it->second, lpTlsValue) == 0 ? TRUE : FALSE;
+    // Keeps the lock: without it a concurrent TlsFree and TlsAlloc could
+    // redirect the write to another index. Havok sets values only when a
+    // thread starts, not during a physics step.
+    std::lock_guard<std::mutex> lock(g_tls_mutex);
+    uint32_t key = g_tls_keys[dwTlsIndex].load(std::memory_order_relaxed);
+    if (!key)
+        return FALSE;
+    return pthread_setspecific(key - 1, lpTlsValue) == 0 ? TRUE : FALSE;
 }
 
 static void destroy_fls_state(void *value);

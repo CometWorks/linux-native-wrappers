@@ -272,6 +272,12 @@ if(BUILD_TESTING)
     add_test(NAME thread_id_dll_attach COMMAND thread_id_dll_attach_test)
     set_tests_properties(thread_id_dll_attach PROPERTIES TIMEOUT 5)
 
+    add_executable(tls_index_test tests/tls_index.cpp)
+    target_link_libraries(tls_index_test PRIVATE NativeWrappersTesting Threads::Threads)
+    target_compile_options(tls_index_test PRIVATE -Wall -fpermissive)
+    add_test(NAME tls_index COMMAND tls_index_test)
+    set_tests_properties(tls_index PROPERTIES TIMEOUT 60)
+
     # Links the shared library instead of recompiling the sources. Only the
     # shared-library build uses dynamic TLS, so only it can show TLS related
     # miscompilation.
