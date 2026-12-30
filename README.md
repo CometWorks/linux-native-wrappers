@@ -217,7 +217,7 @@ With `BIN64` pointing at the game's `Bin64`, the Havok tests also run against th
 | `havok_unwind` | Crash backtraces name PE frames and the wrapper export |
 | `havok_memory` | Repeated shape creation does not leak Havok memory |
 | `havok_endofstep_detects` | The `havok_endofstep_test` oracle finds the dangling contact manager that crashes SE1 inside `FinishMtStep` (SE1-0015); expected to report a violation |
-| `havok_endofstep` | The same stress run stays clean with `--fix`, the Bugfixes plugin's workaround ported into the harness |
+| `havok_endofstep` | The same stress run stays clean with `--fix`, the Bugfixes plugin's workarounds ported into the harness, and no step starts with a null slot in a contact listener array |
 
 `havok_endofstep_test` is also a standalone stress harness: it steps several worlds the way
 `MyPhysics.StepWorldsParallel` does, churns bodies with the game's lifetime sequences and
