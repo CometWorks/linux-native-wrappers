@@ -195,6 +195,7 @@ A normal build has these self-contained tests:
 | `se2_generators` | SE2 generators with synthetic C# declarations |
 | `package_symbols` | Sample ELF: Release symbol split, shipped hashes/build IDs, patched exports, behavior and reproducibility |
 | `thread_id_dll_attach` | PE thread attach, detach, TLS, and FLS lifetime |
+| `tls_index` | `TlsAlloc` indexes: fresh, freed, reused and exhausted ones, and concurrent allocation, use and freeing. Also run it with ThreadSanitizer after changing the TLS functions |
 | `windows_memory` | Windows memory and runtime behavior |
 | `crt_qsort` | Shared-library ABI bridge; repeated, nested, concurrent and empty/single-item sorts |
 | `tls_dialect` | No wrapper library except `libNvNgxWrapper.so`, which has no `ms_abi` code, imports `__tls_get_addr` (see above) |
