@@ -278,6 +278,21 @@ if(BUILD_TESTING)
     add_test(NAME tls_index COMMAND tls_index_test)
     set_tests_properties(tls_index PROPERTIES TIMEOUT 60)
 
+    # Loads two wrapper libraries with their own TEBs. The executable's getauxval
+    # and syscall have to be found before glibc's, hence the exports.
+    add_executable(gs_base_test tests/gs_base.cpp)
+    set_target_properties(gs_base_test PROPERTIES ENABLE_EXPORTS ON)
+    target_link_libraries(gs_base_test PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+    target_compile_options(gs_base_test PRIVATE -Wall)
+    foreach(mode IN ITEMS fsgsbase no-fsgsbase)
+        add_test(NAME gs_base_${mode}
+                COMMAND gs_base_test ${mode} $<TARGET_FILE:Havok> $<TARGET_FILE:VRageNative>)
+        # With each TEB in a mapping of its own, GS on a freed one faults.
+        set_tests_properties(gs_base_${mode} PROPERTIES
+                TIMEOUT 60
+                ENVIRONMENT "GLIBC_TUNABLES=glibc.malloc.mmap_threshold=4096")
+    endforeach()
+
     # Links the shared library instead of recompiling the sources. Only the
     # shared-library build uses dynamic TLS, so only it can show TLS related
     # miscompilation.
