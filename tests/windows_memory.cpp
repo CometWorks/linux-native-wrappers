@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <malloc.h>
 #include <thread>
 #include <vector>
 
@@ -146,6 +147,18 @@ static int test_allocators()
 
     operator_delete(operator_new(48));
     operator_delete_array(operator_new(48));
+
+    // Voxel terrain keeps millions of small blocks alive, so a few extra bytes per
+    // block are hundreds of megabytes. glibc rounds up by less than 32 bytes.
+    void *blocks[] = {crt_malloc(40), malloc_crt(40), calloc_crt(1, 40), operator_new(40),
+                      crt_realloc(crt_malloc(8), 40), aligned_malloc(40, 16),
+                      HeapAlloc(GetProcessHeap(), 0, 40)};
+    for (void *block : blocks)
+        if (!block || reinterpret_cast<uintptr_t>(block) % 16 || malloc_usable_size(block) >= 40 + 32)
+            return 13;
+    HeapFree(GetProcessHeap(), 0, blocks[6]);
+    for (int i = 0; i < 6; ++i)
+        crt_free(blocks[i]);
     return 0;
 }
 

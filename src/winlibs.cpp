@@ -1337,19 +1337,6 @@ static bool checked_mul_size(size_t left, size_t right, size_t &result)
     return true;
 }
 
-// MSVC's allocator rounds up to 16 bytes and adds its own metadata padding.
-// PE code compiled with MSVC may write slightly past the requested size
-// (within MSVC's padding), which corrupts glibc's heap metadata. Retained per
-// MEMORY.md section 5 until DLL lifecycle and managed integration validation
-// passes; remove in a separate commit afterwards.
-static constexpr size_t ALLOC_PADDING = 256;
-
-static size_t padded_alloc_size(size_t size)
-{
-    size_t padded;
-    return checked_add_size(size, ALLOC_PADDING, padded) ? padded : size;
-}
-
 // SE_ZERO_MALLOC=1: zero-fill CRT allocations, mimicking Windows where the NT
 // heap satisfies large requests straight from VirtualAlloc (always fresh zero
 // pages) while glibc reuses dirty arena memory. Diagnostic for read-of-
@@ -1364,10 +1351,9 @@ static bool zero_malloc_enabled()
 }
 
 WINAPI void *crt_malloc(size_t size) {
-    size_t padded = padded_alloc_size(size);
-    void *ptr = malloc(padded);
+    void *ptr = malloc(size);
     if (ptr && zero_malloc_enabled())
-        memset(ptr, 0, padded);
+        memset(ptr, 0, size);
     return ptr;
 }
 
@@ -2001,7 +1987,7 @@ WINAPI void msvcr__lock(int locknum) { g_msvcr_locks[static_cast<unsigned>(lockn
 WINAPI void msvcr__unlock(int locknum) { g_msvcr_locks[static_cast<unsigned>(locknum) % MSVCR_LOCK_COUNT].unlock(); }
 WINAPI void *msvcr__calloc_crt(size_t count, size_t size) {
     size_t total;
-    return checked_mul_size(count, size, total) ? calloc(1, padded_alloc_size(total)) : nullptr;
+    return checked_mul_size(count, size, total) ? calloc(1, total) : nullptr;
 }
 WINAPI void *msvcr___dllonexit(void *raw_func, void **start, void **end) {
     if (!raw_func || !start || !end)
@@ -2104,7 +2090,7 @@ WINAPI void *msvcr_realloc(void *memblock, size_t size) {
         crt_free(memblock);
         return nullptr;
     }
-    return realloc(memblock, padded_alloc_size(size));
+    return realloc(memblock, size);
 }
 WINAPI void msvcr__aligned_free(void *memblock) { free(memblock); }
 WINAPI void *msvcr__aligned_malloc(size_t size, size_t alignment) {
@@ -2114,12 +2100,11 @@ WINAPI void *msvcr__aligned_malloc(size_t size, size_t alignment) {
     }
     alignment = std::max(alignment, size_t{16});
     void *ptr = nullptr;
-    size_t padded = padded_alloc_size(size);
-    int error = posix_memalign(&ptr, alignment, padded);
+    int error = posix_memalign(&ptr, alignment, size);
     if (error)
         errno = error;
     if (!error && ptr && zero_malloc_enabled())
-        memset(ptr, 0, padded);
+        memset(ptr, 0, size);
     return error ? nullptr : ptr;
 }
 WINAPI void msvcr_operator_delete(void *ptr) { crt_free(ptr); }
@@ -3024,8 +3009,8 @@ WINAPI void *HeapAlloc(HANDLE hHeap, DWORD dwFlags, SIZE_T dwBytes) {
     }
 
     void *allocation = (dwFlags & 0x08)
-        ? calloc(1, padded_alloc_size(dwBytes))
-        : malloc(padded_alloc_size(dwBytes));
+        ? calloc(1, dwBytes)
+        : malloc(dwBytes);
     if (!allocation) {
         g_last_error = ERROR_NOT_ENOUGH_MEMORY;
         return nullptr;
