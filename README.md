@@ -195,6 +195,7 @@ A normal build has these self-contained tests:
 | `se2_generators` | SE2 generators with synthetic C# declarations |
 | `package_symbols` | Sample ELF: Release symbol split, shipped hashes/build IDs, patched exports, behavior and reproducibility |
 | `thread_id_dll_attach` | PE thread attach, detach, TLS, and FLS lifetime |
+| `gs_base_fsgsbase`, `gs_base_no-fsgsbase` | GS points at the calling library's own TEB after calls into another library, signal handlers, thread exit and fork, and repeated calls make no `arch_prctl` call, with FSGSBASE and with it hidden |
 | `tls_index` | `TlsAlloc` indexes: fresh, freed, reused and exhausted ones, and concurrent allocation, use and freeing. Also run it with ThreadSanitizer after changing the TLS functions |
 | `windows_memory` | Windows memory and runtime behavior |
 | `crt_qsort` | Shared-library ABI bridge; repeated, nested, concurrent and empty/single-item sorts |

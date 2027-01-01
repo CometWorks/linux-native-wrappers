@@ -201,6 +201,23 @@ struct nt_thread_context {
 static pthread_key_t g_nt_thread_context_key;
 static pthread_once_t g_nt_thread_context_key_once = PTHREAD_ONCE_INIT;
 
+// A thread that has freed its TEB leaves GS here, so that gs:0x30 stays readable
+// for a wrapper call made later in the thread's exit. It is nobody's TEB, so that
+// call points GS at a TEB of its own again.
+static TEB g_parked_teb;
+
+// True once this library has set GS on the current thread. From then on GS points
+// at the TEB of some wrapper library or at a parked one, never at unmapped memory.
+static thread_local bool t_gs_base_set;
+
+static bool set_gs_base(TEB *teb)
+{
+    if (syscall(__NR_arch_prctl, ARCH_SET_GS, teb) != 0)
+        return false;
+    t_gs_base_set = true;
+    return true;
+}
+
 static void destroy_nt_thread_context(void *value);
 
 static void make_nt_thread_context_key()
@@ -395,7 +412,7 @@ void pe_cleanup_current_thread()
     // GS may still point at the TEB of another wrapper library that ran on this
     // thread last; its TLS array has no slots for our images, and their detach
     // callbacks read TLS.
-    syscall(__NR_arch_prctl, ARCH_SET_GS, &ctx->thread_environment);
+    set_gs_base(&ctx->thread_environment);
     // Windows order (LdrShutdownThread): DLL_THREAD_DETACH notifications run
     // first, then FLS callbacks drain — detach handlers must still see their
     // FLS values. The drain also catches values installed during detach.
@@ -403,6 +420,7 @@ void pe_cleanup_current_thread()
     winlibs_cleanup_fls_for_current_thread();
     t_thread_attach_generation = 0;
     pthread_setspecific(g_nt_thread_context_key, nullptr);
+    set_gs_base(&g_parked_teb);
     std::free(ctx);
 }
 
@@ -1146,9 +1164,11 @@ static inline void apply_windows_fpu_state()
 }
 
 // Each wrapper library has its own TEB, so GS has to be pointed at ours on
-// every call, but the arch_prctl syscall costs about 100 ns. With FSGSBASE
-// enabled for user space (Linux 5.9+), rdgsbase reads the current GS base
-// cheaply, and the syscall is only needed when GS points elsewhere.
+// every call, but the arch_prctl syscall costs about 100 ns, and several times
+// that with page table isolation. It is only needed when GS points elsewhere.
+// With FSGSBASE enabled for user space (Linux 5.9+), rdgsbase tells. Virtual
+// machines often hide FSGSBASE. There the TEB's pointer to itself at gs:0x30
+// tells, which is readable once this library has set GS on the thread.
 static bool fsgsbase_enabled()
 {
     static const bool enabled = getauxval(AT_HWCAP2) & HWCAP2_FSGSBASE;
@@ -1158,6 +1178,21 @@ static bool fsgsbase_enabled()
 __attribute__((target("fsgsbase"))) static void *read_gs_base()
 {
     return reinterpret_cast<void *>(_readgsbase_u64());
+}
+
+static void *read_teb_self()
+{
+    static_assert(offsetof(TEB, Tib.Self) == 0x30);
+    void *self;
+    __asm__ volatile("movq %%gs:0x30, %0" : "=r"(self));
+    return self;
+}
+
+static bool gs_points_at(const TEB *teb)
+{
+    if (fsgsbase_enabled())
+        return read_gs_base() == teb;
+    return t_gs_base_set && read_teb_self() == teb;
 }
 
 bool setup_nt_threadinfo(PEXCEPTION_HANDLER handler)
@@ -1206,10 +1241,7 @@ bool setup_nt_threadinfo(PEXCEPTION_HANDLER handler)
     }
 
     // Set GS base to point at our TEB so Windows gs:[offset] accesses work
-    if (fsgsbase_enabled() && read_gs_base() == &teb)
-        return true;
-    long result = syscall(__NR_arch_prctl, ARCH_SET_GS, &teb);
-    if (result != 0) {
+    if (!gs_points_at(&teb) && !set_gs_base(&teb)) {
         LogMessageA("Failed to set GS base (ARCH_SET_GS). Error: %d", errno);
         return false;
     }
