@@ -1,12 +1,17 @@
-// Critical sections: recursion, mutual exclusion with more threads than processors, and
-// spinning instead of sleeping on a lock that is released after a microsecond.
+// Critical sections: recursion, also with GS on another TEB, mutual exclusion with more
+// threads than processors, and spinning instead of sleeping on a lock that is released
+// after a microsecond.
 
+#include <algorithm>
+#include <asm/prctl.h>
 #include <atomic>
 #include <cstdio>
 #include <pthread.h>
 #include <sched.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "win_types.h"
@@ -41,6 +46,36 @@ static bool excludes_other_threads(CRITICAL_SECTION &section)
     for (auto &worker : workers)
         worker.join();
     return !overlap && counter == static_cast<long>(threads) * ROUNDS;
+}
+
+// A callback can return with GS on another wrapper library's TEB. The owner must still be
+// recognized, or it waits for itself. A thread that is not the owner cannot unlock.
+static bool knows_the_owner()
+{
+    static unsigned char other_teb[0x1000];
+    CRITICAL_SECTION section{};
+    InitializeCriticalSectionAndSpinCount(&section, 4000);
+    EnterCriticalSection(&section);
+    unsigned long gs = 0;
+    syscall(SYS_arch_prctl, ARCH_GET_GS, &gs);
+    syscall(SYS_arch_prctl, ARCH_SET_GS, other_teb);
+    EnterCriticalSection(&section);
+    LeaveCriticalSection(&section);
+    syscall(SYS_arch_prctl, ARCH_SET_GS, gs);
+
+    std::atomic<bool> entered{false};
+    std::thread other([&] {
+        LeaveCriticalSection(&section);
+        EnterCriticalSection(&section);
+        entered = true;
+        LeaveCriticalSection(&section);
+    });
+    usleep(20000);
+    bool kept_out = !entered;
+    LeaveCriticalSection(&section);
+    other.join();
+    DeleteCriticalSection(&section);
+    return kept_out && entered;
 }
 
 // Voluntary context switches of a thread that always finds the lock taken, by an owner
@@ -93,6 +128,9 @@ int main()
             return 2;
         DeleteCriticalSection(&section);
     }
+
+    if (!knows_the_owner())
+        return 4;
 
     cpu_set_t cpus;
     if (sched_getaffinity(0, sizeof(cpus), &cpus) == 0 && CPU_COUNT(&cpus) < 2)
