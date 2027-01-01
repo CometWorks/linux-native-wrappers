@@ -19,6 +19,7 @@
 #include <utility>
 #include <pthread.h>
 #include <sched.h>
+#include <immintrin.h>
 #include <semaphore.h>
 #include <unistd.h>
 #include <csignal>
@@ -600,13 +601,20 @@ WINAPI BOOL SetEvent(HANDLE hEvent) {
     return TRUE;
 }
 
+// Upper limit of the pauses in EnterCriticalSection, 10 to 50 microseconds depending
+// on the CPU. Havok asks for up to 16,000; a lock that is still taken after this long
+// most likely has an owner that lost its CPU, and then spinning only delays it.
+static constexpr DWORD MAX_SPIN_COUNT = 1000;
+// Longest run of pauses between two attempts
+static constexpr DWORD MAX_SPIN_BACKOFF = 32;
+
 static bool initialize_critical_section(LPCRITICAL_SECTION lpCriticalSection, DWORD spin_count) {
     if (!lpCriticalSection)
         return false;
     lpCriticalSection->impl = (POSIX_CRITICAL_SECTION*)malloc(sizeof(POSIX_CRITICAL_SECTION));
     if (!lpCriticalSection->impl)
         return false;
-    lpCriticalSection->impl->spin_count = spin_count;
+    lpCriticalSection->impl->spin_count = std::min(spin_count & 0x00ffffff, MAX_SPIN_COUNT); // the top byte has flags
     pthread_mutexattr_t attributes;
     pthread_mutexattr_init(&attributes);
     pthread_mutexattr_settype(&attributes, PTHREAD_MUTEX_RECURSIVE);
@@ -638,9 +646,23 @@ WINAPI void DeleteCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
 
 // EnterCriticalSection implementation
 WINAPI void EnterCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
-    if (lpCriticalSection && lpCriticalSection->impl) {
-        pthread_mutex_lock(&lpCriticalSection->impl->mutex);
+    if (!lpCriticalSection || !lpCriticalSection->impl)
+        return;
+    auto *section = lpCriticalSection->impl;
+    if (pthread_mutex_trylock(&section->mutex) == 0)
+        return;
+    // Most owners leave within a microsecond, much sooner than a sleeping thread wakes
+    // up. Each attempt takes the lock's cache line away from the owner, so the pauses
+    // between attempts grow.
+    DWORD backoff = 1;
+    for (DWORD spins = 0; spins < section->spin_count; spins += backoff) {
+        backoff = std::min(backoff * 2, MAX_SPIN_BACKOFF);
+        for (DWORD i = 0; i < backoff; ++i)
+            _mm_pause();
+        if (pthread_mutex_trylock(&section->mutex) == 0)
+            return;
     }
+    pthread_mutex_lock(&section->mutex);
 }
 
 // LeaveCriticalSection implementation

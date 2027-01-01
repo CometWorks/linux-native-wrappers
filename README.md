@@ -197,6 +197,7 @@ A normal build has these self-contained tests:
 | `thread_id_dll_attach` | PE thread attach, detach, TLS, and FLS lifetime |
 | `tls_index` | `TlsAlloc` indexes: fresh, freed, reused and exhausted ones, and concurrent allocation, use and freeing. Also run it with ThreadSanitizer after changing the TLS functions |
 | `windows_memory` | Windows memory and runtime behavior |
+| `critical_section` | Critical sections: recursion, mutual exclusion with more threads than processors, spinning on a lock that is released soon |
 | `crt_qsort` | Shared-library ABI bridge; repeated, nested, concurrent and empty/single-item sorts |
 | `tls_dialect` | No wrapper library except `libNvNgxWrapper.so`, which has no `ms_abi` code, imports `__tls_get_addr` (see above) |
 | `ntsync_init_event`, `ntsync_init_semaphore` | Each API initializes ntsync independently in a fresh process and completes a shared-library round trip when the device is accessible |
