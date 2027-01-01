@@ -601,10 +601,17 @@ WINAPI BOOL SetEvent(HANDLE hEvent) {
     return TRUE;
 }
 
-// Attempts before a waiting thread sleeps: with a pause between them about 2 to 7
-// microseconds. Havok asks for up to 16,000. Most owners leave within a microsecond, and
-// one that lost its CPU will not be back soon.
-static constexpr uint32_t MAX_SPINS = 150;
+// Most attempts a waiting thread makes before it sleeps, whatever the DLL asks for; Havok
+// asks for up to 16,000. Most owners leave within a microsecond, and a longer wait only
+// keeps the CPU from other threads. SE_CRITICAL_SECTION_SPINS overrides it, 0 turns
+// spinning off.
+static uint32_t max_spins() {
+    static const uint32_t limit = [] {
+        const char *value = getenv("SE_CRITICAL_SECTION_SPINS");
+        return value ? static_cast<uint32_t>(std::strtoul(value, nullptr, 10)) : 25u;
+    }();
+    return limit;
+}
 // Every spinning thread slows down the owner, which shares the lock's cache line with it.
 // When more threads than this wait, the others sleep at once.
 static constexpr uint32_t MAX_SPINNERS = 2;
@@ -613,7 +620,7 @@ static bool initialize_critical_section(LPCRITICAL_SECTION lpCriticalSection, DW
     if (!lpCriticalSection)
         return false;
     *lpCriticalSection = {};
-    lpCriticalSection->spins = std::min(static_cast<uint32_t>(spin_count) & 0x00ffffff, MAX_SPINS); // the top byte has flags
+    lpCriticalSection->spins = std::min(static_cast<uint32_t>(spin_count) & 0x00ffffff, max_spins()); // the top byte has flags
     return true;
 }
 
