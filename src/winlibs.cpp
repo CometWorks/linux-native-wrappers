@@ -19,6 +19,7 @@
 #include <utility>
 #include <pthread.h>
 #include <sched.h>
+#include <immintrin.h>
 #include <semaphore.h>
 #include <unistd.h>
 #include <csignal>
@@ -600,19 +601,27 @@ WINAPI BOOL SetEvent(HANDLE hEvent) {
     return TRUE;
 }
 
+// Most attempts a waiting thread makes before it sleeps, whatever the DLL asks for; Havok
+// asks for up to 16,000. Most owners leave within a microsecond, and a longer wait only
+// keeps the CPU from other threads. SE_CRITICAL_SECTION_SPINS overrides it, 0 turns
+// spinning off.
+static uint32_t max_spins() {
+    static const uint32_t limit = [] {
+        const char *value = getenv("SE_CRITICAL_SECTION_SPINS");
+        return value ? static_cast<uint32_t>(std::strtoul(value, nullptr, 10)) : 25u;
+    }();
+    return limit;
+}
+// Every spinning thread slows down the owner, which shares the lock's cache line with it.
+// When more threads than this wait, the others sleep at once.
+static constexpr uint32_t MAX_SPINNERS = 2;
+
 static bool initialize_critical_section(LPCRITICAL_SECTION lpCriticalSection, DWORD spin_count) {
     if (!lpCriticalSection)
         return false;
-    lpCriticalSection->impl = (POSIX_CRITICAL_SECTION*)malloc(sizeof(POSIX_CRITICAL_SECTION));
-    if (!lpCriticalSection->impl)
-        return false;
-    lpCriticalSection->impl->spin_count = spin_count;
-    pthread_mutexattr_t attributes;
-    pthread_mutexattr_init(&attributes);
-    pthread_mutexattr_settype(&attributes, PTHREAD_MUTEX_RECURSIVE);
-    int result = pthread_mutex_init(&lpCriticalSection->impl->mutex, &attributes);
-    pthread_mutexattr_destroy(&attributes);
-    return result == 0;
+    *lpCriticalSection = {};
+    lpCriticalSection->spins = std::min(static_cast<uint32_t>(spin_count) & 0x00ffffff, max_spins()); // the top byte has flags
+    return true;
 }
 
 WINAPI void InitializeCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
@@ -629,25 +638,68 @@ WINAPI uint32_t InitializeCriticalSectionAndSpinCount(
 
 // DeleteCriticalSection implementation
 WINAPI void DeleteCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
-    if (lpCriticalSection && lpCriticalSection->impl) {
-        pthread_mutex_destroy(&lpCriticalSection->impl->mutex);
-        free(lpCriticalSection->impl);
-        lpCriticalSection->impl = nullptr;
+    if (lpCriticalSection)
+        *lpCriticalSection = {};
+}
+
+static bool take_free_critical_section(LPCRITICAL_SECTION section) {
+    uint32_t state = 0;
+    return __atomic_compare_exchange_n(&section->state, &state, 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+}
+
+static bool spin_for_critical_section(LPCRITICAL_SECTION section) {
+    bool taken = false;
+    if (__atomic_fetch_add(&section->spinners, 1, __ATOMIC_RELAXED) < MAX_SPINNERS) {
+        for (uint32_t i = 0; i < section->spins && !taken; ++i) {
+            _mm_pause();
+            taken = __atomic_load_n(&section->state, __ATOMIC_RELAXED) == 0 && take_free_critical_section(section);
+        }
     }
+    __atomic_fetch_sub(&section->spinners, 1, __ATOMIC_RELAXED);
+    return taken;
+}
+
+// The parts that make calls are out of line: a ms_abi function that calls a normal one saves
+// ten xmm registers, and entering a free section should not pay for that.
+static __attribute__((noinline)) WINAPI void wait_for_critical_section(LPCRITICAL_SECTION section) {
+    void *self = __builtin_thread_pointer();
+    if (__atomic_load_n(&section->owner, __ATOMIC_RELAXED) == self) {
+        ++section->recursion;
+        return;
+    }
+    if (section->spins == 0 || !spin_for_critical_section(section))
+        while (__atomic_exchange_n(&section->state, 2, __ATOMIC_ACQUIRE) != 0)
+            syscall(SYS_futex, &section->state, FUTEX_WAIT_PRIVATE, 2, nullptr, nullptr, 0);
+    __atomic_store_n(&section->owner, self, __ATOMIC_RELAXED);
+}
+
+// The section may be gone once it is free: this uses only its address
+static __attribute__((noinline)) WINAPI void wake_critical_section_waiter(LPCRITICAL_SECTION section) {
+    syscall(SYS_futex, &section->state, FUTEX_WAKE_PRIVATE, 1, nullptr, nullptr, 0);
 }
 
 // EnterCriticalSection implementation
 WINAPI void EnterCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
-    if (lpCriticalSection && lpCriticalSection->impl) {
-        pthread_mutex_lock(&lpCriticalSection->impl->mutex);
-    }
+    if (!lpCriticalSection)
+        return;
+    if (!take_free_critical_section(lpCriticalSection))
+        return wait_for_critical_section(lpCriticalSection);
+    // The thread pointer in FS identifies the thread. The TEB in GS does not: after a
+    // callback it can be another wrapper library's, and the owner would wait for itself.
+    __atomic_store_n(&lpCriticalSection->owner, __builtin_thread_pointer(), __ATOMIC_RELAXED);
 }
 
 // LeaveCriticalSection implementation
 WINAPI void LeaveCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
-    if (lpCriticalSection && lpCriticalSection->impl) {
-        pthread_mutex_unlock(&lpCriticalSection->impl->mutex);
+    if (!lpCriticalSection || __atomic_load_n(&lpCriticalSection->owner, __ATOMIC_RELAXED) != __builtin_thread_pointer())
+        return;
+    if (lpCriticalSection->recursion != 0) {
+        --lpCriticalSection->recursion;
+        return;
     }
+    __atomic_store_n(&lpCriticalSection->owner, nullptr, __ATOMIC_RELAXED);
+    if (__atomic_exchange_n(&lpCriticalSection->state, 0, __ATOMIC_RELEASE) == 2)
+        wake_critical_section_waiter(lpCriticalSection);
 }
 
 WINAPI BOOL CloseHandle(HANDLE hObject) {

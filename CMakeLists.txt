@@ -289,6 +289,12 @@ if(BUILD_TESTING)
             TIMEOUT 60
             ENVIRONMENT "ASAN_OPTIONS=allocator_may_return_null=1:handle_segv=0")
 
+    add_executable(critical_section_test tests/critical_section.cpp)
+    target_link_libraries(critical_section_test PRIVATE NativeWrappersTesting Threads::Threads)
+    target_compile_options(critical_section_test PRIVATE -Wall -fpermissive)
+    add_test(NAME critical_section COMMAND critical_section_test)
+    set_tests_properties(critical_section PROPERTIES TIMEOUT 60)
+
     # NvNgxWrapper has no ms_abi code, and the NGX SDK it links was built with the
     # traditional TLS dialect, so it is not checked.
     set(WRAPPER_LIBRARY_FILES "")

@@ -260,16 +260,17 @@ typedef struct _onexit_table_t {
     _PVFV *_end;
 } _onexit_table_t;
 
-// Critical section (POSIX-backed)
+// Critical section, kept in the DLL's own 40 bytes. All zero is a free one.
 
 typedef struct {
-    pthread_mutex_t mutex;
-    uint32_t spin_count;
-} POSIX_CRITICAL_SECTION;
-
-typedef struct {
-    POSIX_CRITICAL_SECTION *impl;
+    uint32_t state;     // 0: free, 1: taken, 2: taken, and threads may be asleep
+    uint32_t spins;     // attempts before a waiting thread sleeps
+    uint32_t spinners;  // threads that are trying right now
+    uint32_t recursion; // how many times the owner entered again
+    void *owner;        // the owner's thread pointer
+    uint64_t unused[2];
 } CRITICAL_SECTION, *LPCRITICAL_SECTION;
+static_assert(sizeof(CRITICAL_SECTION) == 40, "the DLLs reserve 40 bytes");
 
 // String comparison results
 
