@@ -659,23 +659,34 @@ static bool spin_for_critical_section(LPCRITICAL_SECTION section) {
     return taken;
 }
 
+// The parts that make calls are out of line: a ms_abi function that calls a normal one saves
+// ten xmm registers, and entering a free section should not pay for that.
+static __attribute__((noinline)) WINAPI void wait_for_critical_section(LPCRITICAL_SECTION section) {
+    void *self = __builtin_thread_pointer();
+    if (__atomic_load_n(&section->owner, __ATOMIC_RELAXED) == self) {
+        ++section->recursion;
+        return;
+    }
+    if (section->spins == 0 || !spin_for_critical_section(section))
+        while (__atomic_exchange_n(&section->state, 2, __ATOMIC_ACQUIRE) != 0)
+            syscall(SYS_futex, &section->state, FUTEX_WAIT_PRIVATE, 2, nullptr, nullptr, 0);
+    __atomic_store_n(&section->owner, self, __ATOMIC_RELAXED);
+}
+
+// The section may be gone once it is free: this uses only its address
+static __attribute__((noinline)) WINAPI void wake_critical_section_waiter(LPCRITICAL_SECTION section) {
+    syscall(SYS_futex, &section->state, FUTEX_WAKE_PRIVATE, 1, nullptr, nullptr, 0);
+}
+
 // EnterCriticalSection implementation
 WINAPI void EnterCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
     if (!lpCriticalSection)
         return;
+    if (!take_free_critical_section(lpCriticalSection))
+        return wait_for_critical_section(lpCriticalSection);
     // The thread pointer in FS identifies the thread. The TEB in GS does not: after a
     // callback it can be another wrapper library's, and the owner would wait for itself.
-    void *self = __builtin_thread_pointer();
-    if (!take_free_critical_section(lpCriticalSection)) {
-        if (__atomic_load_n(&lpCriticalSection->owner, __ATOMIC_RELAXED) == self) {
-            ++lpCriticalSection->recursion;
-            return;
-        }
-        if (lpCriticalSection->spins == 0 || !spin_for_critical_section(lpCriticalSection))
-            while (__atomic_exchange_n(&lpCriticalSection->state, 2, __ATOMIC_ACQUIRE) != 0)
-                syscall(SYS_futex, &lpCriticalSection->state, FUTEX_WAIT_PRIVATE, 2, nullptr, nullptr, 0);
-    }
-    __atomic_store_n(&lpCriticalSection->owner, self, __ATOMIC_RELAXED);
+    __atomic_store_n(&lpCriticalSection->owner, __builtin_thread_pointer(), __ATOMIC_RELAXED);
 }
 
 // LeaveCriticalSection implementation
@@ -687,9 +698,8 @@ WINAPI void LeaveCriticalSection(LPCRITICAL_SECTION lpCriticalSection) {
         return;
     }
     __atomic_store_n(&lpCriticalSection->owner, nullptr, __ATOMIC_RELAXED);
-    // The section may be gone once it is free: the waker passes only its address
     if (__atomic_exchange_n(&lpCriticalSection->state, 0, __ATOMIC_RELEASE) == 2)
-        syscall(SYS_futex, &lpCriticalSection->state, FUTEX_WAKE_PRIVATE, 1, nullptr, nullptr, 0);
+        wake_critical_section_waiter(lpCriticalSection);
 }
 
 WINAPI BOOL CloseHandle(HANDLE hObject) {
